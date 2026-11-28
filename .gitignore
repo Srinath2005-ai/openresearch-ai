@@ -1,0 +1,61 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+build/
+dist/
+
+# Environments and secrets
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local databases and logs
+*.sqlite
+*.sqlite3
+*.db
+*.log
+
+# Scientific data and generated artifacts
+data/raw/*
+data/interim/*
+data/processed/*
+!data/**/README.md
+artifacts/*
+!artifacts/README.md
+models/
+checkpoints/
+*.pdb
+*.cif
+*.mmcif
+*.fastq
+*.fastq.gz
+*.bam
+*.cram
+*.h5ad
+*.rds
+*.parquet
+*.arrow
+*.feather
+
+# Workflow outputs
+.nextflow/
+.work/
+.snake*
+.wdl_runtime/
