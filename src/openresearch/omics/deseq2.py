@@ -153,6 +153,7 @@ def run_deseq2(
     plot_path: Path | None = None
     try:
         import matplotlib
+
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
         import numpy as np
