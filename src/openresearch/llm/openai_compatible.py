@@ -33,6 +33,7 @@ class OpenAICompatibleChatModel:
         model: str,
         api_key: str | None = None,
         timeout_seconds: float = 90.0,
+        transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         normalized_url = base_url.strip().rstrip("/")
         if not normalized_url.startswith(("http://", "https://")):
@@ -46,6 +47,7 @@ class OpenAICompatibleChatModel:
         self._model = model.strip()
         self._api_key = api_key.strip() if api_key and api_key.strip() else None
         self._timeout_seconds = timeout_seconds
+        self._transport = transport
 
     @classmethod
     def from_env(cls) -> OpenAICompatibleChatModel | None:
@@ -93,7 +95,10 @@ class OpenAICompatibleChatModel:
         }
 
         try:
-            async with httpx.AsyncClient(timeout=self._timeout_seconds) as client:
+            async with httpx.AsyncClient(
+                timeout=self._timeout_seconds,
+                transport=self._transport,
+            ) as client:
                 response = await client.post(
                     self._endpoint,
                     headers=headers,
