@@ -221,9 +221,7 @@ else:
             source_payload = {
                 "source_type": source_type,
                 "title": source_title,
-                "authors": [
-                    item.strip() for item in source_authors.splitlines() if item.strip()
-                ],
+                "authors": [item.strip() for item in source_authors.splitlines() if item.strip()],
                 "publication_year": int(source_year) if source_year else None,
                 "doi": source_doi.strip() or None,
                 "pmid": source_pmid.strip() or None,
@@ -339,8 +337,7 @@ else:
                     )
                     response.raise_for_status()
                     st.success(
-                        f"Evidence claim added as unreviewed: "
-                        f"{response.json()['evidence_id']}"
+                        f"Evidence claim added as unreviewed: {response.json()['evidence_id']}"
                     )
                 except httpx.HTTPStatusError as exc:
                     st.error(
@@ -368,9 +365,7 @@ else:
             st.info("No evidence claims have been added to this case yet.")
         for record in evidence_records:
             source = sources_by_id.get(record["source_id"], {})
-            with st.expander(
-                f"{record['review_status'].upper()} · {record['claim_text'][:100]}"
-            ):
+            with st.expander(f"{record['review_status'].upper()} · {record['claim_text'][:100]}"):
                 st.write(record["claim_text"])
                 st.caption(
                     f"Source: {source.get('title', record['source_id'])} · "
@@ -420,8 +415,7 @@ else:
                             st.error(f"Could not record review: {exc}")
                 try:
                     history_response = httpx.get(
-                        f"{api_url}/api/v1/research/evidence/"
-                        f"{record['evidence_id']}/reviews",
+                        f"{api_url}/api/v1/research/evidence/{record['evidence_id']}/reviews",
                         timeout=10.0,
                     )
                     history_response.raise_for_status()
