@@ -84,6 +84,8 @@ class HealthResponse(BaseModel):
     evidence_ledger_enabled: bool
     pubmed_search_enabled: bool
     voice_configured: bool
+    execution_workflows_available: bool
+    execution_requires_human_approval: bool
     scientific_execution_enabled: bool
 
 
@@ -162,6 +164,8 @@ def create_app(
             evidence_ledger_enabled=True,
             pubmed_search_enabled=True,
             voice_configured=app.state.voice_service is not None,
+            execution_workflows_available=True,
+            execution_requires_human_approval=True,
             scientific_execution_enabled=False,
         )
 
