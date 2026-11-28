@@ -135,11 +135,7 @@ def test_running_step_failure_is_preserved_in_history(tmp_path) -> None:
     store = SQLiteExecutionStore(tmp_path / "execution.sqlite3")
     run_input = make_run_input()
     plan = run_input.plan.model_copy(
-        update={
-            "steps": [
-                run_input.plan.steps[1].model_copy(update={"approval_required": False})
-            ]
-        }
+        update={"steps": [run_input.plan.steps[1].model_copy(update={"approval_required": False})]}
     )
     run = store.create_run(run_input.model_copy(update={"plan": plan}))
     step = run.steps[0]
@@ -154,9 +150,7 @@ def test_running_step_failure_is_preserved_in_history(tmp_path) -> None:
 def test_conversation_messages_are_persisted_and_bounded(tmp_path) -> None:
     database = tmp_path / "execution.sqlite3"
     store = SQLiteExecutionStore(database)
-    conversation = store.create_conversation(
-        ConversationCreate(title="OSMR research discussion")
-    )
+    conversation = store.create_conversation(ConversationCreate(title="OSMR research discussion"))
     store.add_message(conversation.conversation_id, "user", "What evidence do we need?")
     store.add_message(
         conversation.conversation_id,
