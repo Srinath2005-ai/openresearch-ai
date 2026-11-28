@@ -159,7 +159,7 @@ def validate_expression_matrix_stream(
         OmicsFormatError: For malformed tabular content, invalid identifiers,
             missing values, non-finite values, or values that violate the declared
             numeric constraints.
-        TypeError: If text is not decoded text.
+        TypeError: If lines is not an iterable of decoded text lines.
         ValueError: If options or value_kind are invalid.
 
     Notes:
@@ -496,4 +496,3 @@ def validate_sample_metadata(
         required_columns=required_columns,
         delimiter=delimiter,
     )
-
