@@ -150,7 +150,7 @@ def test_run_approval_conversation_and_report_lifecycle(tmp_path) -> None:
     assert reply.json()["message"]["role"] == "assistant"
     assert "A source about a biological pathway" in conversation_agent.last_research_context
     assert "review=unreviewed" in conversation_agent.last_research_context
-    assert "Approved differential-expression operation" in conversation_agent.last_research_context
+    assert "OSMR evidence workflow" in conversation_agent.last_research_context
     assert "sha256=" not in conversation_agent.last_research_context
     history = request_api(
         app,
