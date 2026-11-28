@@ -6,10 +6,10 @@ does not infer normalization, study design, gene identity, or biological validit
 
 import csv
 import io
+from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
-from typing import Sequence
 
 
 class ExpressionValueKind(StrEnum):
