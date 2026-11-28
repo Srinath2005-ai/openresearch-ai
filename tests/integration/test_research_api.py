@@ -2,8 +2,8 @@
 
 from fastapi.testclient import TestClient
 
-from openresearch.api.app import create_app
 from openresearch.agents.research_planner import ResearchPlanner
+from openresearch.api.app import create_app
 
 
 class StubModel:
