@@ -103,7 +103,9 @@ class OpenAICompatibleVoice:
                 f"Speech transcription provider returned HTTP {exc.response.status_code}"
             ) from exc
         except (httpx.HTTPError, ValueError) as exc:
-            raise VoiceGatewayError("Could not communicate with the speech transcription provider") from exc
+            raise VoiceGatewayError(
+                "Could not communicate with the speech transcription provider"
+            ) from exc
         text = payload.get("text") if isinstance(payload, dict) else None
         if not isinstance(text, str) or not text.strip():
             raise VoiceGatewayError("Speech provider returned no transcription text")
@@ -140,7 +142,9 @@ class OpenAICompatibleVoice:
                 f"Speech synthesis provider returned HTTP {exc.response.status_code}"
             ) from exc
         except httpx.HTTPError as exc:
-            raise VoiceGatewayError("Could not communicate with the speech synthesis provider") from exc
+            raise VoiceGatewayError(
+                "Could not communicate with the speech synthesis provider"
+            ) from exc
         if not audio:
             raise VoiceGatewayError("Speech provider returned an empty audio response")
         return audio
