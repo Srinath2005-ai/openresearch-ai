@@ -8,8 +8,10 @@ It must not assume OSMR is causal, pathogenic, differentially expressed, or ther
 
 - `benchmark_protocol.json` defines the neutral research question, scope, evidence classes, search rules, conditional workstreams, required deliverables, and prohibited inferences.
 - `evaluation_rubric.json` defines an initial 100-point scoring rubric, core quality gates, and fatal errors.
-- `source_manifest.template.json` is deliberately empty. Do not populate it with guessed or unverified studies.
+- `source_manifest.template.json` is deliberately empty for future formal benchmark runs.
+- `source_manifest.initial_screening.json` contains provisional candidates; every source is marked `pending` until exact OSMR results, access terms, and provenance are verified.
 - `source_manifest.schema.json` defines the expected metadata for each source record.
+- `source_screening_log.md` records the exploratory queries, first-pass evidence observations, and unresolved checks.
 
 ## Before a benchmark run
 
