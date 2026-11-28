@@ -92,7 +92,10 @@ def send_chat_message(conversation_id: str, message: str, voice_input: bool = Fa
     reply = response["message"]["content"]
     st.session_state["last_reply_audio"] = None
     st.session_state["last_reply_text"] = reply
-    if st.session_state.get("speak_replies", False):
+    if (
+        st.session_state.get("speak_replies", False)
+        and st.session_state.get("voice_configured", False)
+    ):
         speech = api_request(
             "POST",
             "/api/v1/voice/speech",
@@ -230,6 +233,8 @@ if health is None:
     st.error(f"Backend unavailable at {API_URL}. Start FastAPI and refresh this page.")
     st.stop()
 
+st.session_state["voice_configured"] = bool(health["voice_configured"])
+
 with st.sidebar:
     st.header("Research workspace")
     st.caption("Backend connected")
@@ -237,7 +242,12 @@ with st.sidebar:
     st.write("Voice services:", "Configured" if health["voice_configured"] else "Not configured")
     st.write("Scientific execution:", "Available only through approved workflows")
     st.divider()
-    st.checkbox("Speak assistant replies", key="speak_replies", value=True)
+    st.checkbox(
+        "Speak assistant replies",
+        key="speak_replies",
+        value=bool(health["voice_configured"]),
+        disabled=not health["voice_configured"],
+    )
     if not health["voice_configured"]:
         st.caption("Voice needs a compatible speech endpoint. Text chat remains available.")
 
