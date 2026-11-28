@@ -29,8 +29,8 @@ from openresearch.storage.evidence import (
     DuplicateSourceError,
     EvidenceNotFoundError,
     ResearchCaseNotFoundError,
-    SQLiteEvidenceStore,
     SourceNotFoundError,
+    SQLiteEvidenceStore,
 )
 
 
