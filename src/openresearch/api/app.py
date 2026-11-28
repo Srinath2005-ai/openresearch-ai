@@ -284,9 +284,7 @@ def create_app(
             )
         try:
             conversation = app.state.execution_store.get_conversation(conversation_id)
-            app.state.execution_store.add_message(
-                conversation_id, "user", request.content, "text"
-            )
+            app.state.execution_store.add_message(conversation_id, "user", request.content, "text")
             context = None
             if conversation.research_id is not None:
                 cases = app.state.evidence_store.list_cases(limit=200)
@@ -435,9 +433,7 @@ def create_app(
         except ProteinStructureError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
-    @app.post(
-        "/api/v1/research/runs/{run_id}/steps/{step_id}/datasets/geo/{accession}/download"
-    )
+    @app.post("/api/v1/research/runs/{run_id}/steps/{step_id}/datasets/geo/{accession}/download")
     async def download_geo_series_matrix(run_id: UUID, step_id: UUID, accession: str):
         """Download the compressed GEO Series Matrix into a private run workspace."""
         try:
