@@ -18,13 +18,14 @@ from openresearch.contracts.digests import canonical_json_sha256
 from openresearch.contracts.scientific import (
     ApprovalDecision,
     ApprovalState,
+    ArtifactRef,
     ExecutionRecord,
     ToolError,
     ToolRequest,
     ToolResult,
     ToolStatus,
 )
-from openresearch.tools.base import ToolExecutionContext
+from openresearch.tools.base import ToolExecutionContext, ToolExecutionOutput
 from openresearch.tools.registry import (
     ToolNotFoundError,
     ToolRegistry,
@@ -178,8 +179,17 @@ class ToolExecutor:
                 request_digest, input_digest, approval_id,
             )
 
+        if isinstance(raw_output, ToolExecutionOutput):
+            output_data = raw_output.data
+            output_artifacts = list(raw_output.artifacts)
+            warnings = list(raw_output.warnings)
+        else:
+            output_data = raw_output
+            output_artifacts = []
+            warnings = []
+
         try:
-            parsed_output = spec.output_model.model_validate(raw_output)
+            parsed_output = spec.output_model.model_validate(output_data)
         except ValidationError as exc:
             details = [
                 {
@@ -196,6 +206,7 @@ class ToolExecutor:
                     details={"validation_errors": details},
                 ),
                 request_digest, input_digest, approval_id,
+                output_artifacts=output_artifacts, warnings=warnings,
             )
 
         return self._finish(
@@ -210,6 +221,8 @@ class ToolExecutor:
             approval_id,
             output=parsed_output.model_dump(mode="json"),
             output_schema_validated=True,
+            output_artifacts=output_artifacts,
+            warnings=warnings,
         )
 
     @staticmethod
@@ -226,16 +239,21 @@ class ToolExecutor:
         *,
         output: dict | None = None,
         output_schema_validated: bool = False,
+        output_artifacts: list[ArtifactRef] | None = None,
+        warnings: list[str] | None = None,
     ) -> tuple[ToolResult, ExecutionRecord]:
         completed_at = utc_now()
         duration_ms = max(0, round((perf_counter() - timer_started) * 1000))
         errors = [error] if error is not None else []
+        artifacts = output_artifacts or []
         result = ToolResult(
             request_id=request.request_id,
             execution_id=execution_id,
             status=status,
             output=output or {},
+            output_artifacts=artifacts,
             errors=errors,
+            warnings=warnings or [],
             output_schema_validated=output_schema_validated,
             started_at=started_at,
             completed_at=completed_at,
@@ -256,6 +274,7 @@ class ToolExecutor:
             input_sha256=input_digest,
             input_artifact_ids=[artifact.artifact_id for artifact in request.input_artifacts],
             approval_id=approval_id,
+            output_artifact_ids=[artifact.artifact_id for artifact in artifacts],
             error_codes=[item.code for item in errors],
         )
         return result, record
