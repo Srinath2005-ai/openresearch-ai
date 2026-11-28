@@ -42,3 +42,31 @@ class DownloadedDataset(BaseModel):
     source_url: AnyHttpUrl
     retrieved_at: datetime
     compressed: bool = True
+
+
+class GeoSeriesMatrixInspection(BaseModel):
+    """Bounded structural inspection of a GEO Series Matrix file."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    accession: str
+    title: str | None = None
+    sample_count: int = Field(ge=0)
+    sample_accessions: list[str] = Field(default_factory=list)
+    organisms: list[str] = Field(default_factory=list)
+    platform_ids: list[str] = Field(default_factory=list)
+    gene_rows: int = Field(ge=0)
+    malformed_rows: int = Field(ge=0)
+    duplicate_feature_ids: int = Field(ge=0)
+    missing_numeric_cells: int = Field(ge=0)
+    numeric_cells: int = Field(ge=0)
+    non_numeric_cells: int = Field(ge=0)
+    non_negative_integer_cells: int = Field(ge=0)
+    negative_numeric_cells: int = Field(ge=0)
+    uncompressed_bytes_scanned: int = Field(ge=0)
+    may_be_integer_like: bool
+    raw_count_status: str = (
+        "Not determined by format inspection. Integer-like values may still be "
+        "normalized or transformed. Verify GEO processing metadata and the original study."
+    )
+    warnings: list[str] = Field(default_factory=list)
