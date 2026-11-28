@@ -290,7 +290,12 @@ def create_app(
             )
         try:
             conversation = app.state.execution_store.get_conversation(conversation_id)
-            app.state.execution_store.add_message(conversation_id, "user", request.content, "text")
+            app.state.execution_store.add_message(
+                conversation_id,
+                "user",
+                request.content,
+                request.modality,
+            )
             context = None
             if conversation.research_id is not None:
                 cases = app.state.evidence_store.list_cases(limit=200)
