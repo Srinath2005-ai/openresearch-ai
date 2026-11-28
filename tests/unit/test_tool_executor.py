@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from openresearch.contracts.base import StrictContract
@@ -73,7 +73,7 @@ class ExampleTool(
                 artifact_id="output-1",
                 uri="artifact://project-1/result.json",
                 sha256="b" * 64,
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 provenance=ArtifactProvenance(
                     producer_tool_id="test.math.double",
                     producer_tool_version="1.0.0",
