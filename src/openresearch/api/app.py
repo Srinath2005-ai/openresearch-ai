@@ -4,16 +4,21 @@ import os
 from pathlib import Path
 from uuid import UUID
 
-from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict
+from starlette.concurrency import run_in_threadpool
 
 from openresearch.agents.conversation import ResearchConversationAgent
 from openresearch.agents.research_planner import ResearchPlanner
+from openresearch.contracts.analysis import PathwayEnrichmentRequest
+from openresearch.contracts.docking import DockingRequest
 from openresearch.contracts.execution import (
     ApprovalRequest,
     ConversationCreate,
     ConversationMessageInput,
     ResearchRunInput,
+    ResearchRunRecord,
     SpeechRequest,
 )
 from openresearch.contracts.evidence import (
@@ -27,9 +32,23 @@ from openresearch.contracts.evidence import (
     SourceInput,
     SourceRecord,
 )
-from openresearch.contracts.literature import PubMedSearchResponse
+from openresearch.contracts.literature import PubMedAbstract, PubMedSearchResponse
 from openresearch.contracts.research import ResearchPlan, ResearchRequest
 from openresearch.literature.pubmed import PubMedClient, PubMedError
+from openresearch.datasets.geo import GeoClient, GeoError
+from openresearch.structure.protein import ProteinStructureClient, ProteinStructureError
+from openresearch.omics.deseq2 import OmicsDependencyError, OmicsInputError, run_deseq2
+from openresearch.omics.pathways import (
+    PathwayAnalysisError,
+    PathwayDependencyError,
+    run_enrichr,
+)
+from openresearch.docking.vina import (
+    AutoDockVinaDockerExecutor,
+    DockingConfigurationError,
+    DockingExecutionError,
+)
+from openresearch.reports.generator import build_research_report
 from openresearch.llm.openai_compatible import (
     ModelConfigurationError,
     ModelGatewayError,
@@ -40,6 +59,7 @@ from openresearch.storage.execution import (
     WorkflowConflictError,
     WorkflowNotFoundError,
 )
+from openresearch.storage.artifacts import ArtifactStorageError, ArtifactWorkspace
 from openresearch.storage.evidence import (
     DuplicateSourceError,
     EvidenceNotFoundError,
@@ -74,6 +94,9 @@ def create_app(
     execution_store: SQLiteExecutionStore | None = None,
     conversation_agent: ResearchConversationAgent | None = None,
     voice_service: OpenAICompatibleVoice | None = None,
+    geo_client: GeoClient | None = None,
+    protein_client: ProteinStructureClient | None = None,
+    artifact_workspace: ArtifactWorkspace | None = None,
     database_path: str | Path | None = None,
     load_from_environment: bool = True,
 ) -> FastAPI:
@@ -92,13 +115,11 @@ def create_app(
     if configured_conversation_agent is None and configured_model is not None:
         configured_conversation_agent = ResearchConversationAgent(configured_model)
 
-    configured_store = evidence_store
-    if configured_store is None:
-        configured_path = database_path or os.getenv(
-            "OPENRESEARCH_DATABASE_PATH",
-            "data/openresearch.sqlite3",
-        )
-        configured_store = SQLiteEvidenceStore(configured_path)
+    configured_path = database_path or os.getenv(
+        "OPENRESEARCH_DATABASE_PATH",
+        "data/openresearch.sqlite3",
+    )
+    configured_store = evidence_store or SQLiteEvidenceStore(configured_path)
 
     app = FastAPI(
         title="OpenResearch AI API",
@@ -109,6 +130,11 @@ def create_app(
         ),
     )
     configured_execution_store = execution_store or SQLiteExecutionStore(configured_path)
+    configured_workspace = artifact_workspace or ArtifactWorkspace(
+        os.getenv("OPENRESEARCH_ARTIFACT_ROOT", "artifacts")
+    )
+    configured_geo = geo_client or GeoClient.from_env()
+    configured_protein_client = protein_client or ProteinStructureClient.from_env()
     configured_voice = voice_service
     if configured_voice is None:
         try:
@@ -122,6 +148,9 @@ def create_app(
     app.state.execution_store = configured_execution_store
     app.state.pubmed_client = pubmed_client or PubMedClient.from_env()
     app.state.voice_service = configured_voice
+    app.state.geo_client = configured_geo
+    app.state.protein_client = configured_protein_client
+    app.state.artifact_workspace = configured_workspace
 
     @app.get("/health", response_model=HealthResponse)
     async def health() -> HealthResponse:
@@ -155,9 +184,7 @@ def create_app(
     @app.post(
         "/api/v1/research/runs",
         status_code=201,
-        response_model=__import__(
-            "openresearch.contracts.execution", fromlist=["ResearchRunRecord"]
-        ).ResearchRunRecord,
+        response_model=ResearchRunRecord,
     )
     def create_research_run(request: ResearchRunInput):
         """Save a proposed plan as an auditable run with approval states."""
