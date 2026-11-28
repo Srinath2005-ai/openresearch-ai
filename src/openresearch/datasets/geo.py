@@ -163,10 +163,7 @@ class GeoClient:
             accession_digits = match.group(1)
             range_prefix = accession_digits[:-3]
             range_folder = f"GSE{range_prefix}nnn" if range_prefix else "GSEnnn"
-            series_url = (
-                f"{_FTP_BASE}/{range_folder}/{accession}/matrix/"
-                f"{accession}_series_matrix.txt.gz"
-            )
+            series_url = f"{_FTP_BASE}/{range_folder}/{accession}/matrix/{accession}_series_matrix.txt.gz"
             sample_raw = item.get("n_samples") or item.get("samples")
             try:
                 sample_count = int(sample_raw) if sample_raw is not None else None
@@ -209,10 +206,7 @@ class GeoClient:
         digits = match.group(1)
         range_prefix = digits[:-3]
         range_folder = f"GSE{range_prefix}nnn" if range_prefix else "GSEnnn"
-        url = (
-            f"{_FTP_BASE}/{range_folder}/{normalized}/matrix/"
-            f"{normalized}_series_matrix.txt.gz"
-        )
+        url = f"{_FTP_BASE}/{range_folder}/{normalized}/matrix/{normalized}_series_matrix.txt.gz"
         root = Path(destination_root).expanduser().resolve()
         output_dir = root / "geo_series_matrix"
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -229,9 +223,7 @@ class GeoClient:
             ) as client:
                 async with client.stream("GET", url) as response:
                     if response.status_code == 404:
-                        raise GeoError(
-                            f"No Series Matrix file is available for {normalized}"
-                        )
+                        raise GeoError(f"No Series Matrix file is available for {normalized}")
                     response.raise_for_status()
                     with partial_path.open("wb") as output:
                         async for chunk in response.aiter_bytes(1024 * 1024):
