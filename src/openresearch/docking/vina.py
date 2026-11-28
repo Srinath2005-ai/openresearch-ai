@@ -153,7 +153,11 @@ class AutoDockVinaDockerExecutor:
         log_path = outputs / log_filename
         if not output_path.is_file() or output_path.stat().st_size == 0:
             raise DockingExecutionError("Vina completed without creating a non-empty pose file")
-        log_text = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
+        log_text = (
+            log_path.read_text(encoding="utf-8", errors="replace")
+            if log_path.exists()
+            else ""
+        )
         match = _SCORE_PATTERN.search(log_text + "\n" + process.stdout)
         best_score = float(match.group(1)) if match else None
         return DockingResult(
