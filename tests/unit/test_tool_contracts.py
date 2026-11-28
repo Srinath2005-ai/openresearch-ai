@@ -60,7 +60,7 @@ def test_artifact_ref_validates_checksum_uri_and_provenance() -> None:
         artifact_id="artifact-1",
         uri="artifact://project-1/protein.pdb",
         sha256="a" * 64,
-        created_at=datetime.now(timezone.utc),
+        created_at=datetime.now(UTC),
         provenance=provenance,
     )
     assert artifact.sha256 == "a" * 64
@@ -71,7 +71,7 @@ def test_artifact_ref_validates_checksum_uri_and_provenance() -> None:
             artifact_id="artifact-2",
             uri="file with spaces.pdb",
             sha256="not-a-checksum",
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
         )
 
 
@@ -86,8 +86,8 @@ def test_success_result_requires_schema_validated_output() -> None:
             request_id=uuid4(),
             execution_id=uuid4(),
             status=ToolStatus.SUCCEEDED,
-            started_at=datetime.now(timezone.utc),
-            completed_at=datetime.now(timezone.utc),
+            started_at=datetime.now(UTC),
+            completed_at=datetime.now(UTC),
             duration_ms=1,
             output_schema_validated=False,
         )
@@ -99,8 +99,8 @@ def test_failed_result_requires_machine_readable_error() -> None:
             request_id=uuid4(),
             execution_id=uuid4(),
             status=ToolStatus.FAILED,
-            started_at=datetime.now(timezone.utc),
-            completed_at=datetime.now(timezone.utc),
+            started_at=datetime.now(UTC),
+            completed_at=datetime.now(UTC),
             duration_ms=1,
         )
 
