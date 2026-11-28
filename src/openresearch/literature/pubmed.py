@@ -179,13 +179,17 @@ class PubMedClient:
                 continue
 
             authors_data = item.get("authors", [])
-            authors = [
-                author["name"]
-                for author in authors_data
-                if isinstance(author, dict)
-                and isinstance(author.get("name"), str)
-                and author["name"].strip()
-            ] if isinstance(authors_data, list) else []
+            authors = (
+                [
+                    author["name"]
+                    for author in authors_data
+                    if isinstance(author, dict)
+                    and isinstance(author.get("name"), str)
+                    and author["name"].strip()
+                ]
+                if isinstance(authors_data, list)
+                else []
+            )
 
             doi = None
             article_ids = item.get("articleids", [])
