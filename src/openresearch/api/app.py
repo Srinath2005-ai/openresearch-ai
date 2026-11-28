@@ -432,6 +432,119 @@ def create_app(
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     @app.post(
+        "/api/v1/research/runs/{run_id}/steps/{step_id}/datasets/geo/{accession}/download"
+    )
+    async def download_geo_series_matrix(run_id: UUID, step_id: UUID, accession: str):
+        """Download the compressed GEO Series Matrix into a private run workspace."""
+        try:
+            app.state.execution_store.start_step(run_id, step_id)
+        except WorkflowNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except WorkflowConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        try:
+            output_dir = app.state.artifact_workspace.outputs_directory(run_id)
+            dataset = await app.state.geo_client.download_series_matrix(
+                accession,
+                destination_root=output_dir,
+            )
+            local_path = output_dir / dataset.relative_path
+            artifact = app.state.artifact_workspace.register_file(
+                app.state.execution_store,
+                run_id=run_id,
+                step_id=step_id,
+                kind="dataset",
+                path=local_path,
+                provenance={
+                    "source_url": str(dataset.source_url),
+                    "accession": dataset.accession,
+                    "sha256": dataset.sha256,
+                    "retrieved_at": dataset.retrieved_at.isoformat(),
+                    "compressed": dataset.compressed,
+                },
+            )
+            app.state.execution_store.complete_step(
+                run_id,
+                step_id,
+                {
+                    "accession": dataset.accession,
+                    "artifact_id": str(artifact.artifact_id),
+                    "sha256": artifact.sha256,
+                    "size_bytes": artifact.size_bytes,
+                },
+            )
+            return {"dataset": dataset, "artifact": artifact}
+        except GeoError as exc:
+            app.state.execution_store.fail_step(run_id, step_id, str(exc))
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        except Exception as exc:
+            app.state.execution_store.fail_step(run_id, step_id, str(exc))
+            raise HTTPException(status_code=500, detail="GEO download or artifact registration failed") from exc
+
+    @app.post(
+        "/api/v1/research/runs/{run_id}/steps/{step_id}/proteins/{accession}/alphafold/download"
+    )
+    async def download_alphafold_structure(
+        run_id: UUID,
+        step_id: UUID,
+        accession: str,
+        format: str = Query(default="cif", pattern="^(cif|pdb)$"),
+    ):
+        """Download an AlphaFold prediction and store checksum/provenance."""
+        try:
+            app.state.execution_store.start_step(run_id, step_id)
+        except WorkflowNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except WorkflowConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        try:
+            prediction = await app.state.protein_client.get_alphafold_prediction(accession)
+            output_dir = app.state.artifact_workspace.outputs_directory(run_id)
+            downloaded = await app.state.protein_client.download_prediction(
+                prediction,
+                format=format,
+                destination_root=output_dir,
+            )
+            local_path = output_dir / downloaded.relative_path
+            artifact = app.state.artifact_workspace.register_file(
+                app.state.execution_store,
+                run_id=run_id,
+                step_id=step_id,
+                kind="protein_structure",
+                path=local_path,
+                provenance={
+                    "source_url": str(downloaded.source_url),
+                    "uniprot_accession": downloaded.accession,
+                    "model_id": downloaded.model_id,
+                    "sha256": downloaded.sha256,
+                    "prediction_is_experimental": False,
+                },
+            )
+            app.state.execution_store.complete_step(
+                run_id,
+                step_id,
+                {
+                    "accession": downloaded.accession,
+                    "model_id": downloaded.model_id,
+                    "artifact_id": str(artifact.artifact_id),
+                    "sha256": artifact.sha256,
+                },
+            )
+            return {"prediction": prediction, "download": downloaded, "artifact": artifact}
+        except ValueError as exc:
+            app.state.execution_store.fail_step(run_id, step_id, str(exc))
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except ProteinStructureError as exc:
+            app.state.execution_store.fail_step(run_id, step_id, str(exc))
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        except Exception as exc:
+            app.state.execution_store.fail_step(run_id, step_id, str(exc))
+            raise HTTPException(
+                status_code=500,
+                detail="AlphaFold download or artifact registration failed",
+            ) from exc
+
+    @app.post(
         "/api/v1/research/cases",
         response_model=ResearchCaseRecord,
         status_code=201,
