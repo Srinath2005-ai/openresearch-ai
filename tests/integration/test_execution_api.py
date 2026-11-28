@@ -130,7 +130,7 @@ def test_run_approval_conversation_and_report_lifecycle(tmp_path) -> None:
         app,
         "POST",
         f"/api/v1/conversations/{conversation_id}/messages",
-        {"content": "Does association establish causality?"},
+        {"content": "Does association establish causality?", "modality": "voice_transcription"},
     )
     assert reply.status_code == 200
     assert reply.json()["message"]["role"] == "assistant"
@@ -144,6 +144,7 @@ def test_run_approval_conversation_and_report_lifecycle(tmp_path) -> None:
         f"/api/v1/conversations/{conversation_id}/messages",
     )
     assert [message["role"] for message in history.json()] == ["user", "assistant"]
+    assert history.json()[0]["modality"] == "voice_transcription"
 
     report = request_api(
         app,
