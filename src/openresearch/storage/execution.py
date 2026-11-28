@@ -424,6 +424,134 @@ class SQLiteExecutionStore:
             ).fetchall()
         return [self._artifact_from_row(row) for row in rows]
 
+    def start_step(self, run_id: UUID, step_id: UUID) -> ResearchRunRecord:
+        """Mark one approved/pending step as running and append a start event."""
+        now = _now()
+        with self._connect() as connection:
+            run = self._get_run_row(connection, run_id)
+            step = connection.execute(
+                "SELECT * FROM research_steps WHERE run_id = ? AND step_id = ?",
+                (str(run_id), str(step_id)),
+            ).fetchone()
+            if step is None:
+                raise WorkflowNotFoundError(f"Step {step_id} does not exist in run {run_id}")
+            if run["status"] in {"completed", "failed", "cancelled"}:
+                raise WorkflowConflictError(f"Cannot start a step in a {run['status']} run")
+            if run["status"] == "awaiting_approval":
+                raise WorkflowConflictError("The run still has pending approval decisions")
+            if step["approval_status"] in {"pending", "rejected"}:
+                raise WorkflowConflictError("This step has not been approved for execution")
+            if step["status"] not in {"pending", "approved"}:
+                raise WorkflowConflictError(f"Cannot start a step with status {step['status']}")
+            connection.execute(
+                """
+                UPDATE research_steps
+                SET status = 'running', started_at = ?, error_message = NULL
+                WHERE step_id = ?
+                """,
+                (now.isoformat(), str(step_id)),
+            )
+            connection.execute(
+                "UPDATE research_runs SET status = 'running', updated_at = ? WHERE run_id = ?",
+                (now.isoformat(), str(run_id)),
+            )
+            self._insert_event(
+                connection,
+                self._event(run_id, "step_started", step_id=step_id),
+            )
+        return self.get_run(run_id)
+
+    def complete_step(
+        self,
+        run_id: UUID,
+        step_id: UUID,
+        output_manifest: dict,
+    ) -> ResearchRunRecord:
+        """Complete a running step and derive the overall run status."""
+        now = _now()
+        with self._connect() as connection:
+            self._get_run_row(connection, run_id)
+            step = connection.execute(
+                "SELECT * FROM research_steps WHERE run_id = ? AND step_id = ?",
+                (str(run_id), str(step_id)),
+            ).fetchone()
+            if step is None:
+                raise WorkflowNotFoundError(f"Step {step_id} does not exist in run {run_id}")
+            if step["status"] != "running":
+                raise WorkflowConflictError("Only a running step can be completed")
+            connection.execute(
+                """
+                UPDATE research_steps
+                SET status = 'completed', output_manifest_json = ?, finished_at = ?
+                WHERE step_id = ?
+                """,
+                (json.dumps(output_manifest, ensure_ascii=False), now.isoformat(), str(step_id)),
+            )
+            remaining = connection.execute(
+                """
+                SELECT COUNT(*) AS n FROM research_steps
+                WHERE run_id = ? AND status NOT IN ('completed', 'skipped')
+                """,
+                (str(run_id),),
+            ).fetchone()["n"]
+            status = "completed" if remaining == 0 else "running"
+            connection.execute(
+                "UPDATE research_runs SET status = ?, updated_at = ? WHERE run_id = ?",
+                (status, now.isoformat(), str(run_id)),
+            )
+            self._insert_event(
+                connection,
+                self._event(
+                    run_id,
+                    "step_completed",
+                    step_id=step_id,
+                    detail={"output_manifest": output_manifest},
+                ),
+            )
+        return self.get_run(run_id)
+
+    def fail_step(
+        self,
+        run_id: UUID,
+        step_id: UUID,
+        error_message: str,
+    ) -> ResearchRunRecord:
+        """Record a failed step without hiding the error from the run history."""
+        now = _now()
+        bounded_error = error_message[:4_000]
+        with self._connect() as connection:
+            self._get_run_row(connection, run_id)
+            step = connection.execute(
+                "SELECT * FROM research_steps WHERE run_id = ? AND step_id = ?",
+                (str(run_id), str(step_id)),
+            ).fetchone()
+            if step is None:
+                raise WorkflowNotFoundError(f"Step {step_id} does not exist in run {run_id}")
+            if step["status"] != "running":
+                raise WorkflowConflictError("Only a running step can be marked failed")
+            connection.execute(
+                """
+                UPDATE research_steps
+                SET status = 'failed', error_message = ?, finished_at = ?
+                WHERE step_id = ?
+                """,
+                (bounded_error, now.isoformat(), str(step_id)),
+            )
+            connection.execute(
+                "UPDATE research_runs SET status = 'failed', updated_at = ? WHERE run_id = ?",
+                (now.isoformat(), str(run_id)),
+            )
+            self._insert_event(
+                connection,
+                self._event(
+                    run_id,
+                    "step_failed",
+                    step_id=step_id,
+                    detail={"error_message": bounded_error},
+                ),
+            )
+        return self.get_run(run_id)
+
     def create_conversation(self, request: ConversationCreate) -> ConversationRecord:
         now = _now()
         record = ConversationRecord(
