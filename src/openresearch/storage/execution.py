@@ -552,6 +552,40 @@ class SQLiteExecutionStore:
             )
         return self.get_run(run_id)
 
+    def get_artifact(self, run_id: UUID, artifact_id: UUID) -> ArtifactRecord:
+        """Return one artifact only when it belongs to the selected run."""
+        with self._connect() as connection:
+            self._get_run_row(connection, run_id)
+            row = connection.execute(
+                "SELECT * FROM run_artifacts WHERE run_id = ? AND artifact_id = ?",
+                (str(run_id), str(artifact_id)),
+            ).fetchone()
+        if row is None:
+            raise WorkflowNotFoundError(f"Artifact {artifact_id} does not exist in run {run_id}")
+        return self._artifact_from_row(row)
+
+    def record_event(
+        self,
+        run_id: UUID,
+        event_type: str,
+        *,
+        detail: dict | None = None,
+        step_id: UUID | None = None,
+        actor: str = "owner",
+    ) -> RunEventRecord:
+        """Append an event to a run timeline."""
+        event = self._event(
+            run_id,
+            event_type,
+            detail=detail,
+            step_id=step_id,
+            actor=actor,
+        )
+        with self._connect() as connection:
+            self._get_run_row(connection, run_id)
+            self._insert_event(connection, event)
+        return event
+
     def create_conversation(self, request: ConversationCreate) -> ConversationRecord:
         now = _now()
         record = ConversationRecord(
