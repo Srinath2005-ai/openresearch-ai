@@ -1,8 +1,7 @@
 """Tests for streaming validation of 10x MEX feature-barcode bundles."""
 
-from io import BytesIO, StringIO
-
 import gzip
+from io import BytesIO, StringIO
 
 import pytest
 
