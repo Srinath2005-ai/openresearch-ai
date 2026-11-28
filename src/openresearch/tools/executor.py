@@ -65,30 +65,42 @@ class ToolExecutor:
             input_digest = canonical_json_sha256(request.inputs)
         except (TypeError, ValueError):
             return self._finish(
-                request, execution_id, started_at, timer_started, ToolStatus.FAILED,
+                request,
+                execution_id,
+                started_at,
+                timer_started,
+                ToolStatus.FAILED,
                 ToolError(
                     code="INVALID_REQUEST_PAYLOAD",
                     message="Request payload cannot be represented as canonical JSON.",
                 ),
-                None, None, approval_id,
+                
             )
 
         try:
             tool = self._registry.get(request.tool_id, request.tool_version)
         except ToolNotFoundError:
             return self._finish(
-                request, execution_id, started_at, timer_started, ToolStatus.FAILED,
+                request,
+                execution_id,
+                started_at,
+                timer_started,
+                ToolStatus.FAILED,
                 ToolError(code="TOOL_NOT_FOUND", message="Requested tool is not registered."),
-                request_digest, input_digest, approval_id,
+                
             )
         except ToolVersionNotFoundError:
             return self._finish(
-                request, execution_id, started_at, timer_started, ToolStatus.FAILED,
+                request,
+                execution_id,
+                started_at,
+                timer_started,
+                ToolStatus.FAILED,
                 ToolError(
                     code="TOOL_VERSION_UNAVAILABLE",
                     message="Requested tool version is not registered.",
                 ),
-                request_digest, input_digest, approval_id,
+                
             )
 
         spec = tool.spec
@@ -103,54 +115,74 @@ class ToolExecutor:
                 for item in exc.errors(include_url=False)
             ]
             return self._finish(
-                request, execution_id, started_at, timer_started, ToolStatus.FAILED,
+                request,
+                execution_id,
+                started_at,
+                timer_started,
+                ToolStatus.FAILED,
                 ToolError(
                     code="INVALID_TOOL_INPUT",
                     message="Tool inputs do not match the registered input schema.",
                     details={"validation_errors": details},
                 ),
-                request_digest, input_digest, approval_id,
+                
             )
 
         if spec.requires_approval:
             if approval is None:
                 return self._finish(
-                    request, execution_id, started_at, timer_started, ToolStatus.DENIED,
+                    request,
+                    execution_id,
+                    started_at,
+                    timer_started,
+                    ToolStatus.DENIED,
                     ToolError(
                         code="APPROVAL_REQUIRED",
                         message="This tool requires an approval decision for this request.",
                     ),
-                    request_digest, input_digest, approval_id,
+                    
                 )
             if (
                 approval.request_id != request.request_id
                 or approval.request_sha256 != request_digest
             ):
                 return self._finish(
-                    request, execution_id, started_at, timer_started, ToolStatus.DENIED,
+                    request,
+                    execution_id,
+                    started_at,
+                    timer_started,
+                    ToolStatus.DENIED,
                     ToolError(
                         code="APPROVAL_REQUEST_MISMATCH",
                         message="Approval does not match this exact tool request.",
                     ),
-                    request_digest, input_digest, approval_id,
+                    
                 )
             if approval.expires_at is not None and approval.expires_at <= utc_now():
                 return self._finish(
-                    request, execution_id, started_at, timer_started, ToolStatus.DENIED,
+                    request,
+                    execution_id,
+                    started_at,
+                    timer_started,
+                    ToolStatus.DENIED,
                     ToolError(
                         code="APPROVAL_EXPIRED",
                         message="The approval for this tool request has expired.",
                     ),
-                    request_digest, input_digest, approval_id,
+                    
                 )
             if approval.state != ApprovalState.APPROVED:
                 return self._finish(
-                    request, execution_id, started_at, timer_started, ToolStatus.DENIED,
+                    request,
+                    execution_id,
+                    started_at,
+                    timer_started,
+                    ToolStatus.DENIED,
                     ToolError(
                         code="APPROVAL_REJECTED",
                         message="The requested tool execution was not approved.",
                     ),
-                    request_digest, input_digest, approval_id,
+                    
                 )
 
         context = ToolExecutionContext(
@@ -173,13 +205,17 @@ class ToolExecutor:
                 },
             )
             return self._finish(
-                request, execution_id, started_at, timer_started, ToolStatus.FAILED,
+                request,
+                execution_id,
+                started_at,
+                timer_started,
+                ToolStatus.FAILED,
                 ToolError(
                     code="TOOL_EXECUTION_FAILED",
                     message="Tool execution failed. Consult protected server logs.",
                     retryable=False,
                 ),
-                request_digest, input_digest, approval_id,
+                
             )
 
         if isinstance(raw_output, ToolExecutionOutput):
@@ -202,13 +238,17 @@ class ToolExecutor:
                 for item in exc.errors(include_url=False)
             ]
             return self._finish(
-                request, execution_id, started_at, timer_started, ToolStatus.FAILED,
+                request,
+                execution_id,
+                started_at,
+                timer_started,
+                ToolStatus.FAILED,
                 ToolError(
                     code="INVALID_TOOL_OUTPUT",
                     message="Tool output does not match its registered output schema.",
                     details={"validation_errors": details},
                 ),
-                request_digest, input_digest, approval_id,
+                
                 output_artifacts=output_artifacts, warnings=warnings,
             )
 
