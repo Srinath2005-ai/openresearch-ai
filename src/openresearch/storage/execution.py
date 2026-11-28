@@ -290,7 +290,11 @@ class SQLiteExecutionStore:
             }
         )
 
-    def list_runs(self, research_id: UUID | None = None, limit: int = 100) -> list[ResearchRunRecord]:
+    def list_runs(
+        self,
+        research_id: UUID | None = None,
+        limit: int = 100,
+    ) -> list[ResearchRunRecord]:
         with self._connect() as connection:
             if research_id is None:
                 rows = connection.execute(
@@ -357,7 +361,10 @@ class SQLiteExecutionStore:
                 """,
                 (str(run_id),),
             ).fetchone()["rejected_count"]
-            status = "awaiting_approval" if remaining else ("cancelled" if any_rejected else "approved")
+            if remaining:
+                status = "awaiting_approval"
+            else:
+                status = "cancelled" if any_rejected else "approved"
             connection.execute(
                 "UPDATE research_runs SET status = ?, updated_at = ? WHERE run_id = ?",
                 (status, now.isoformat(), str(run_id)),
@@ -681,7 +688,11 @@ class SQLiteExecutionStore:
             )
         return record
 
-    def list_messages(self, conversation_id: UUID, limit: int = 100) -> list[ConversationMessageRecord]:
+    def list_messages(
+        self,
+        conversation_id: UUID,
+        limit: int = 100,
+    ) -> list[ConversationMessageRecord]:
         self.get_conversation(conversation_id)
         with self._connect() as connection:
             rows = connection.execute(
