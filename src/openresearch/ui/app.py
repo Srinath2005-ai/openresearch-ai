@@ -473,9 +473,7 @@ with tabs[1]:
                 st.write(run["plan"]["summary"])
                 for step in run["steps"]:
                     st.markdown(f"**{step['ordinal']}. {step['title']}**")
-                    st.caption(
-                        f"Step: {step['status']} · Approval: {step['approval_status']}"
-                    )
+                    st.caption(f"Step: {step['status']} · Approval: {step['approval_status']}")
                     if step["approval_status"] == "pending":
                         with st.form(f"approval_form_{step['step_id']}"):
                             rationale = st.text_area(
