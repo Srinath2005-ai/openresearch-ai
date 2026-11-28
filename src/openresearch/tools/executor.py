@@ -52,6 +52,9 @@ class ToolExecutor:
         service. This class does not authenticate users or persist decisions.
         Approval must bind to both the request ID and canonical request digest.
         """
+        # Deep-copy the request so concurrent mutation of nested input dictionaries
+        # cannot change the payload after digest/approval validation.
+        request = request.model_copy(deep=True)
         execution_id = uuid4()
         started_at = utc_now()
         timer_started = perf_counter()
