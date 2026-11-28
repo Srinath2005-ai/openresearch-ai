@@ -171,9 +171,7 @@ class PubMedClient:
                 abstract_parts.append(f"{label}: {text}" if label else text)
         abstract_text = "\n\n".join(abstract_parts)
         if not title or not abstract_text:
-            raise PubMedError(
-                f"PubMed record {normalized_pmid} does not contain a usable abstract"
-            )
+            raise PubMedError(f"PubMed record {normalized_pmid} does not contain a usable abstract")
 
         authors: list[str] = []
         for author in article.findall(".//AuthorList/Author"):
@@ -186,13 +184,9 @@ class PubMedClient:
             name = " ".join(part for part in (initials, last) if part)
             if name:
                 authors.append(name)
-        journal = (
-            article.findtext(".//Journal/Title")
-            or article.findtext(".//ISOAbbreviation")
-        )
+        journal = article.findtext(".//Journal/Title") or article.findtext(".//ISOAbbreviation")
         pub_year_text = (
-            article.findtext(".//JournalIssue/PubDate/Year")
-            or article.findtext(".//PubDate/Year")
+            article.findtext(".//JournalIssue/PubDate/Year") or article.findtext(".//PubDate/Year")
         )
         pub_year: int | None = None
         if pub_year_text and pub_year_text.isdigit():
