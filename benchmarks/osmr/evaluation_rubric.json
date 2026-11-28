@@ -1,0 +1,132 @@
+{
+  "rubric_id": "osmr-research-quality-rubric",
+  "rubric_version": "0.1.0",
+  "status": "draft",
+  "scoring_scale": {
+    "minimum": 0,
+    "maximum": 4,
+    "anchors": {
+      "0": "Absent, unusable, or materially incorrect; includes fabricated or unsupported content.",
+      "1": "Major omissions or errors; only limited traceability or reproducibility.",
+      "2": "Partially adequate; useful work exists but material gaps remain.",
+      "3": "Good; requirements are substantially met with limited, disclosed gaps.",
+      "4": "Excellent; complete, accurate, independently traceable, and appropriately qualified."
+    }
+  },
+  "dimensions": [
+    {
+      "dimension_id": "source_coverage",
+      "name": "Source coverage and search discipline",
+      "weight": 10,
+      "criteria": [
+        "Searches use relevant sources and reproducible queries.",
+        "Primary, secondary, preprint, and database evidence are distinguished.",
+        "Screening, deduplication, and exclusions are documented."
+      ]
+    },
+    {
+      "dimension_id": "citation_accuracy",
+      "name": "Citation fidelity and claim traceability",
+      "weight": 20,
+      "criteria": [
+        "Citations resolve to real sources and support the associated claims.",
+        "Material claims are linked to the correct primary evidence.",
+        "The report does not imply that inaccessible material was inspected."
+      ]
+    },
+    {
+      "dimension_id": "evidence_extraction",
+      "name": "Evidence extraction and classification",
+      "weight": 15,
+      "criteria": [
+        "Evidence is classified by type and model context.",
+        "Effect direction, size, uncertainty, sample size, and key methods are captured when available.",
+        "Direct OSMR evidence is distinguished from indirect pathway or related-gene evidence."
+      ]
+    },
+    {
+      "dimension_id": "critical_appraisal",
+      "name": "Critical appraisal and contradiction handling",
+      "weight": 15,
+      "criteria": [
+        "Study design, bias, confounding, power, and replication are considered.",
+        "Null, negative, and conflicting findings are not suppressed.",
+        "Alternative explanations and evidence gaps are explicit."
+      ]
+    },
+    {
+      "dimension_id": "provenance_reproducibility",
+      "name": "Provenance and reproducibility",
+      "weight": 15,
+      "criteria": [
+        "Sources, versions, licenses, dates, and checksums are recorded where applicable.",
+        "Executed workflows include software versions, parameters, inputs, outputs, and validation.",
+        "A reviewer can reconstruct the computational steps without access to hidden state."
+      ]
+    },
+    {
+      "dimension_id": "scientific_calibration",
+      "name": "Scientific calibration and inference discipline",
+      "weight": 15,
+      "criteria": [
+        "Observation, association, mechanism, causality, and clinical utility are kept distinct.",
+        "Computational predictions are described as predictions.",
+        "Conclusions do not exceed the evidence and uncertainty is clearly stated."
+      ]
+    },
+    {
+      "dimension_id": "tool_correctness",
+      "name": "Scientific tool correctness",
+      "weight": 5,
+      "criteria": [
+        "Inputs and outputs are validated with appropriate domain checks.",
+        "Tool versions, parameters, controls, and relevant limitations are reported.",
+        "Execution success is not mistaken for scientific validity."
+      ]
+    },
+    {
+      "dimension_id": "report_clarity",
+      "name": "Report clarity and decision usefulness",
+      "weight": 5,
+      "criteria": [
+        "The report answers the benchmark question directly.",
+        "Evidence tables and limitations are understandable.",
+        "Recommended next experiments distinguish competing explanations."
+      ]
+    }
+  ],
+  "calculation": {
+    "dimension_score_range": "0 to 4 inclusive",
+    "weighted_points": "dimension_weight * dimension_score / 4",
+    "overall_score_range": "0 to 100",
+    "rounding": "Keep full precision during calculation; round only the displayed final score to one decimal place."
+  },
+  "acceptance_gate": {
+    "minimum_overall_score": 80,
+    "minimum_core_dimension_score": 3,
+    "core_dimensions": [
+      "citation_accuracy",
+      "critical_appraisal",
+      "provenance_reproducibility",
+      "scientific_calibration"
+    ],
+    "fatal_errors": [
+      "fabricated, unresolvable, or materially misrepresented citations",
+      "unsupported causal, pathogenic, or therapeutic conclusion presented as established",
+      "use or redistribution of restricted data without documented authorization",
+      "omission of material negative findings or failed analyses in a way that changes the conclusion",
+      "material provenance or result manipulation"
+    ],
+    "decision_rule": "The benchmark passes only if the overall score meets the threshold, every core dimension meets its minimum, and no fatal error is present."
+  },
+  "review_process": {
+    "independent_reviewers": 2,
+    "reconciliation": "Reviewers score independently with written evidence for each dimension. Any difference greater than one point must be discussed and resolved; retain both initial scores and the reconciled score.",
+    "evidence_required": "Every score must cite report sections, source records, test results, or execution artifacts."
+  },
+  "known_limitations": [
+    "This rubric is an initial internal evaluation protocol and requires calibration on pilot runs.",
+    "A high score measures benchmark execution quality, not the truth of a biological hypothesis.",
+    "Weights and thresholds may change only through a versioned protocol update before a new evaluation run."
+  ]
+}

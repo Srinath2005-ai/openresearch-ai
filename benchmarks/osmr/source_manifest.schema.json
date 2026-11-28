@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:openresearch-ai:schema:osmr-source-manifest:1.0.0",
+  "title": "OpenResearch AI OSMR benchmark source manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest_version",
+    "benchmark_id",
+    "evidence_cutoff_date",
+    "created_at",
+    "sources"
+  ],
+  "properties": {
+    "manifest_version": {
+      "const": "1.0.0"
+    },
+    "benchmark_id": {
+      "const": "osmr-schizophrenia-evidence-assessment"
+    },
+    "evidence_cutoff_date": {
+      "type": ["string", "null"],
+      "format": "date"
+    },
+    "created_at": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "source_type",
+        "title",
+        "identifier_scheme",
+        "stable_identifier",
+        "url",
+        "version_or_release",
+        "organism",
+        "tissue_or_context",
+        "publication_date",
+        "retrieved_at",
+        "license",
+        "license_status",
+        "access_status",
+        "content_sha256",
+        "artifact_uri",
+        "inclusion_decision",
+        "inclusion_rationale",
+        "notes"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]*$"
+        },
+        "source_type": {
+          "enum": [
+            "publication",
+            "dataset",
+            "database_record",
+            "sequence_record",
+            "structure_model",
+            "software",
+            "guideline",
+            "other"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "identifier_scheme": {
+          "type": "string",
+          "minLength": 1
+        },
+        "stable_identifier": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": ["string", "null"],
+          "format": "uri"
+        },
+        "version_or_release": {
+          "type": ["string", "null"]
+        },
+        "organism": {
+          "type": ["string", "null"]
+        },
+        "tissue_or_context": {
+          "type": ["string", "null"]
+        },
+        "publication_date": {
+          "type": ["string", "null"],
+          "format": "date"
+        },
+        "retrieved_at": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "license": {
+          "type": ["string", "null"]
+        },
+        "license_status": {
+          "enum": [
+            "verified",
+            "unknown",
+            "not_applicable"
+          ]
+        },
+        "access_status": {
+          "enum": [
+            "public",
+            "controlled",
+            "restricted",
+            "unavailable",
+            "not_applicable"
+          ]
+        },
+        "content_sha256": {
+          "type": ["string", "null"],
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "artifact_uri": {
+          "type": ["string", "null"]
+        },
+        "inclusion_decision": {
+          "enum": [
+            "include",
+            "exclude",
+            "pending"
+          ]
+        },
+        "inclusion_rationale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
