@@ -64,6 +64,7 @@ def test_health_reports_model_and_execution_readiness() -> None:
         "status": "ok",
         "llm_configured": True,
         "evidence_ledger_enabled": True,
+        "pubmed_search_enabled": True,
         "scientific_execution_enabled": False,
     }
 
