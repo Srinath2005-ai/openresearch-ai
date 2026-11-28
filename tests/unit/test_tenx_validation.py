@@ -1,7 +1,7 @@
 """Tests for streaming validation of 10x MEX feature-barcode bundles."""
 
 import gzip
-from io import BytesIO, StringIO
+import io
 
 import pytest
 
@@ -31,9 +31,9 @@ def _validate(
     **kwargs: object,
 ):
     return validate_10x_mex(
-        StringIO(matrix),
-        StringIO(features),
-        StringIO(barcodes),
+        io.StringIO(matrix),
+        io.StringIO(features),
+        io.StringIO(barcodes),
         **kwargs,
     )
 
@@ -65,9 +65,9 @@ def test_accepts_gzipped_10x_components_as_text_streams() -> None:
     barcodes_bytes = gzip.compress(BARCODES.encode("utf-8"))
 
     with (
-        gzip.open(BytesIO(matrix_bytes), "rt", encoding="utf-8", newline="") as matrix,
-        gzip.open(BytesIO(features_bytes), "rt", encoding="utf-8", newline="") as features,
-        gzip.open(BytesIO(barcodes_bytes), "rt", encoding="utf-8", newline="") as barcodes,
+        gzip.open(io.BytesIO(matrix_bytes), "rt", encoding="utf-8", newline="") as matrix,
+        gzip.open(io.BytesIO(features_bytes), "rt", encoding="utf-8", newline="") as features,
+        gzip.open(io.BytesIO(barcodes_bytes), "rt", encoding="utf-8", newline="") as barcodes,
     ):
         summary = validate_10x_mex(matrix, features, barcodes)
 
@@ -198,4 +198,4 @@ def test_accepts_single_pass_iterators() -> None:
 
 def test_rejects_string_instead_of_line_iterable() -> None:
     with pytest.raises(TypeError, match="iterable of decoded text lines"):
-        validate_10x_mex(MATRIX, StringIO(FEATURES), StringIO(BARCODES))  # type: ignore[arg-type]
+        validate_10x_mex(MATRIX, io.StringIO(FEATURES), io.StringIO(BARCODES))  # type: ignore[arg-type]
