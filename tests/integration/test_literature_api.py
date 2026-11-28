@@ -76,7 +76,7 @@ def test_pubmed_search_endpoint_rejects_too_short_query(tmp_path) -> None:
     response = request_api(
         app,
         "GET",
-        "/api/v1/literature/pubmed/search?query=a",
+        "/api/v1/literature/pubmed/search?query=%20%20%20",
     )
 
     assert response.status_code == 422
