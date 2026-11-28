@@ -1,4 +1,4 @@
-"""SQLite persistence for immutable source records and reviewed evidence claims."""
+"""SQLite persistence for research cases, source records, and reviewed evidence claims."""
 
 from __future__ import annotations
 
@@ -15,6 +15,8 @@ from openresearch.contracts.evidence import (
     EvidenceRecord,
     EvidenceReviewEvent,
     EvidenceReviewRequest,
+    ResearchCaseInput,
+    ResearchCaseRecord,
     ReviewStatus,
     SourceInput,
     SourceRecord,
@@ -29,6 +31,10 @@ class SourceNotFoundError(LookupError):
     """Raised when an evidence claim references an unknown source."""
 
 
+class ResearchCaseNotFoundError(LookupError):
+    """Raised when an evidence claim references an unknown research case."""
+
+
 class EvidenceNotFoundError(LookupError):
     """Raised when an evidence record does not exist."""
 
@@ -38,10 +44,11 @@ def _utc_now() -> datetime:
 
 
 class SQLiteEvidenceStore:
-    """Small local SQLite store with append-only review history.
+    """Local SQLite store with append-only review history.
 
-    Source metadata and evidence records are never deleted or silently overwritten.
-    Review status changes are retained in a separate event table.
+    Research cases, source metadata, and evidence records are not deleted or
+    silently overwritten. Review status changes are retained in a separate
+    event table. This store is intended for a single-user local prototype.
     """
 
     def __init__(self, database_path: str | Path = "data/openresearch.sqlite3") -> None:
@@ -70,6 +77,15 @@ class SQLiteEvidenceStore:
         with self._connect() as connection:
             connection.executescript(
                 """
+                CREATE TABLE IF NOT EXISTS research_cases (
+                    research_id TEXT PRIMARY KEY,
+                    question TEXT NOT NULL,
+                    discipline TEXT,
+                    context TEXT,
+                    constraints_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+
                 CREATE TABLE IF NOT EXISTS sources (
                     source_id TEXT PRIMARY KEY,
                     source_type TEXT NOT NULL,
@@ -88,6 +104,7 @@ class SQLiteEvidenceStore:
 
                 CREATE TABLE IF NOT EXISTS evidence (
                     evidence_id TEXT PRIMARY KEY,
+                    research_id TEXT NOT NULL REFERENCES research_cases(research_id),
                     source_id TEXT NOT NULL REFERENCES sources(source_id),
                     claim_text TEXT NOT NULL,
                     claim_type TEXT NOT NULL,
@@ -114,6 +131,8 @@ class SQLiteEvidenceStore:
                     created_at TEXT NOT NULL
                 );
 
+                CREATE INDEX IF NOT EXISTS idx_evidence_research
+                    ON evidence(research_id);
                 CREATE INDEX IF NOT EXISTS idx_evidence_source
                     ON evidence(source_id);
                 CREATE INDEX IF NOT EXISTS idx_evidence_review_status
@@ -124,26 +143,56 @@ class SQLiteEvidenceStore:
             )
 
     @staticmethod
+    def _case_from_row(row: sqlite3.Row) -> ResearchCaseRecord:
+        data = dict(row)
+        data["constraints"] = json.loads(data.pop("constraints_json"))
+        return ResearchCaseRecord.model_validate(data)
+
+    @staticmethod
     def _source_from_row(row: sqlite3.Row) -> SourceRecord:
-        return SourceRecord.model_validate(
-            {
-                **dict(row),
-                "authors": json.loads(row["authors_json"]),
-                "accessed_at": row["accessed_at"],
-                "created_at": row["created_at"],
-            }
-        )
+        data = dict(row)
+        data["authors"] = json.loads(data.pop("authors_json"))
+        return SourceRecord.model_validate(data)
 
     @staticmethod
     def _evidence_from_row(row: sqlite3.Row) -> EvidenceRecord:
-        return EvidenceRecord.model_validate(
-            {
-                **dict(row),
-                "limitations": json.loads(row["limitations_json"]),
-                "last_reviewed_at": row["last_reviewed_at"],
-                "created_at": row["created_at"],
-            }
+        data = dict(row)
+        data["limitations"] = json.loads(data.pop("limitations_json"))
+        return EvidenceRecord.model_validate(data)
+
+    def create_case(self, research_case: ResearchCaseInput) -> ResearchCaseRecord:
+        """Persist a research question as a case that can own evidence records."""
+        record = ResearchCaseRecord(
+            **research_case.model_dump(),
+            research_id=uuid4(),
+            created_at=_utc_now(),
         )
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO research_cases (
+                    research_id, question, discipline, context, constraints_json, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(record.research_id),
+                    record.question,
+                    record.discipline,
+                    record.context,
+                    json.dumps(record.constraints, ensure_ascii=False),
+                    record.created_at.isoformat(),
+                ),
+            )
+        return record
+
+    def list_cases(self, limit: int = 100) -> list[ResearchCaseRecord]:
+        """Return the newest research cases first."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM research_cases ORDER BY created_at DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [self._case_from_row(row) for row in rows]
 
     def add_source(self, source: SourceInput) -> SourceRecord:
         """Register source metadata without downloading or asserting source validity."""
@@ -192,7 +241,7 @@ class SQLiteEvidenceStore:
         return [self._source_from_row(row) for row in rows]
 
     def add_evidence(self, evidence: EvidenceInput) -> EvidenceRecord:
-        """Create a claim record linked to an existing source."""
+        """Create a claim record linked to an existing source and research case."""
         record = EvidenceRecord(
             **evidence.model_dump(),
             evidence_id=uuid4(),
@@ -201,6 +250,14 @@ class SQLiteEvidenceStore:
             created_at=_utc_now(),
         )
         with self._connect() as connection:
+            research_case = connection.execute(
+                "SELECT 1 FROM research_cases WHERE research_id = ?",
+                (str(record.research_id),),
+            ).fetchone()
+            if research_case is None:
+                raise ResearchCaseNotFoundError(
+                    f"Research case {record.research_id} does not exist"
+                )
             source = connection.execute(
                 "SELECT 1 FROM sources WHERE source_id = ?",
                 (str(record.source_id),),
@@ -210,15 +267,16 @@ class SQLiteEvidenceStore:
             connection.execute(
                 """
                 INSERT INTO evidence (
-                    evidence_id, source_id, claim_text, claim_type, direction,
-                    assessment_level, assessment_basis, study_design,
+                    evidence_id, research_id, source_id, claim_text, claim_type,
+                    direction, assessment_level, assessment_basis, study_design,
                     organism_or_population, method_summary, limitations_json,
                     source_locator, curation_method, review_status,
                     last_reviewed_at, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     str(record.evidence_id),
+                    str(record.research_id),
                     str(record.source_id),
                     record.claim_text,
                     record.claim_type,
@@ -241,13 +299,17 @@ class SQLiteEvidenceStore:
     def list_evidence(
         self,
         *,
+        research_id: UUID | None = None,
         source_id: UUID | None = None,
         review_status: ReviewStatus | None = None,
         limit: int = 100,
     ) -> list[EvidenceRecord]:
-        """List evidence records, optionally filtered by source and review status."""
+        """List evidence, optionally filtered by case, source, and review status."""
         clauses: list[str] = []
         parameters: list[str | int] = []
+        if research_id is not None:
+            clauses.append("research_id = ?")
+            parameters.append(str(research_id))
         if source_id is not None:
             clauses.append("source_id = ?")
             parameters.append(str(source_id))
