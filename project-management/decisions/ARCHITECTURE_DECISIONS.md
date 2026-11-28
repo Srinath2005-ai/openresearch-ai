@@ -1,0 +1,32 @@
+# Architecture Decision Record Log
+
+Record significant decisions with date, status, context, decision, alternatives, and consequences.
+
+## ADR-0001 — Start with a modular monolith
+- **Status:** Accepted as initial direction
+- **Date:** 2026-11-28
+- **Context:** Early development has two engineers and several tightly coupled domains.
+- **Decision:** Begin with a modular monolith and explicit internal contracts.
+- **Alternatives:** Microservices from day one.
+- **Consequences:** Lower operational complexity; module boundaries must be enforced in code and tests. Revisit only when measured scaling or isolation requirements justify it.
+
+## ADR-0002 — Do not train a foundation model initially
+- **Status:** Accepted as initial direction
+- **Date:** 2026-11-28
+- **Context:** Foundation-model training would consume disproportionate compute and engineering effort before platform value is validated.
+- **Decision:** Use existing open-weight models initially, with optional cloud adapters.
+- **Consequences:** Focus engineering on orchestration, evidence quality, tool execution, and evaluation. Reassess model customization after measurable gaps are identified.
+
+## ADR-0003 — Supervised execution
+- **Status:** Accepted as initial direction
+- **Date:** 2026-11-28
+- **Context:** Scientific tools may be expensive, destructive, privacy-sensitive, or externally visible.
+- **Decision:** Require explicit approval for consequential, external, costly, or destructive operations; all tool execution is policy-gated.
+- **Consequences:** Approval is part of the core state machine, not a UI-only feature.
+
+## ADR-0004 — OSMR is a benchmark, not a presupposed conclusion
+- **Status:** Accepted
+- **Date:** 2026-11-28
+- **Context:** The initial use case explores OSMR-related biology in schizophrenia.
+- **Decision:** Assess research capability and evidence quality without assuming OSMR is causal or therapeutically valid.
+- **Consequences:** Reports must present uncertainty, counterevidence, and limits of computational evidence.
