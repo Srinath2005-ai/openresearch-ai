@@ -1,6 +1,8 @@
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
+import pytest
+
 from openresearch.contracts.base import StrictContract
 from openresearch.contracts.digests import canonical_json_sha256
 from openresearch.contracts.scientific import (
@@ -233,3 +235,16 @@ def test_executor_reports_unregistered_tool() -> None:
 
     assert result.status == ToolStatus.FAILED
     assert result.errors[0].code == "TOOL_NOT_FOUND"
+
+
+def test_tool_execution_output_requires_checksummed_artifacts() -> None:
+    artifact = ArtifactRef(
+        artifact_id="missing-checksum",
+        uri="artifact://project-1/output.bin",
+        created_at=datetime.now(UTC),
+    )
+    with pytest.raises(ValueError, match="SHA-256 checksum"):
+        ToolExecutionOutput(
+            data=ExampleOutput(doubled=8),
+            artifacts=(artifact,),
+        )
