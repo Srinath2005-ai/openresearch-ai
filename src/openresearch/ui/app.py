@@ -109,6 +109,7 @@ def create_task_run(
     objective: str,
     method: str,
     approval_reason: str,
+    execution_operation: str,
 ) -> dict | None:
     """Create a single-step, approval-gated run for a selected scientific operation."""
     request = {
@@ -131,6 +132,7 @@ def create_task_run(
                 "expected_outputs": ["Execution record and checksummed artifacts"],
                 "approval_required": True,
                 "approval_reason": approval_reason,
+                "execution_operation": execution_operation,
             }
         ],
         "assumptions": [],
@@ -664,6 +666,7 @@ with tabs[2]:
                                 "This transfers a public dataset to the local research workspace "
                                 "and consumes storage."
                             ),
+                            execution_operation="geo_series_matrix_download",
                         )
                         if isinstance(task, dict):
                             st.session_state[f"{task_key}_run_id"] = task["run_id"]
@@ -740,6 +743,7 @@ with tabs[3]:
                     "This analysis consumes supplied biological data and compute resources. "
                     "The owner must approve the exact contrast and inputs."
                 ),
+                execution_operation="differential_expression",
             )
             if isinstance(task, dict):
                 st.session_state["de_run_id"] = task["run_id"]
@@ -824,6 +828,7 @@ with tabs[3]:
                 approval_reason=(
                     "The selected gene list will be transmitted to the external Enrichr service."
                 ),
+                execution_operation="pathway_enrichment",
             )
             if isinstance(task, dict):
                 st.session_state["pathway_run_id"] = task["run_id"]
@@ -930,11 +935,10 @@ with tabs[4]:
                         ),
                         method="Retrieve the AlphaFold Database coordinate file and checksum it.",
                         approval_reason=(
-                            (
-                                "The predicted structure will be downloaded into the private "
-                                "run workspace."
-                            ),
+                            "The predicted structure will be downloaded into the private "
+                            "run workspace."
                         ),
+                        execution_operation="alphafold_structure_download",
                     )
                     if isinstance(task, dict):
                         st.session_state[f"{structure_key}_run_id"] = task["run_id"]
@@ -983,6 +987,7 @@ with tabs[4]:
                     "Docking uses compute resources and depends on prepared inputs and a "
                     "defensible binding-site rationale. Owner approval is required."
                 ),
+                execution_operation="vina_docking",
             )
             if isinstance(task, dict):
                 st.session_state["vina_run_id"] = task["run_id"]
