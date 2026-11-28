@@ -132,3 +132,63 @@ class OpenAICompatibleChatModel:
             raise ModelGatewayError(
                 "The model response was not valid JSON for the required research schema"
             ) from exc
+
+
+    async def complete_text(
+        self,
+        *,
+        messages: list[dict[str, str]],
+        system_prompt: str,
+    ) -> str:
+        """Generate a plain-text conversational response from bounded role/content messages."""
+        safe_messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
+        for message in messages[-20:]:
+            role = message.get("role")
+            content = message.get("content")
+            if role not in {"user", "assistant"}:
+                continue
+            if not isinstance(content, str) or not content.strip():
+                continue
+            safe_messages.append({"role": role, "content": content[:12_000]})
+
+        if len(safe_messages) == 1:
+            raise ValueError("At least one user or assistant message is required")
+
+        headers = {"Content-Type": "application/json"}
+        if self._api_key:
+            headers["Authorization"] = f"Bearer {self._api_key}"
+        payload = {
+            "model": self._model,
+            "messages": safe_messages,
+            "temperature": 0.2,
+        }
+        try:
+            async with httpx.AsyncClient(
+                timeout=self._timeout_seconds,
+                transport=self._transport,
+            ) as client:
+                response = await client.post(
+                    self._endpoint,
+                    headers=headers,
+                    json=payload,
+                )
+                response.raise_for_status()
+                response_payload = response.json()
+        except httpx.TimeoutException as exc:
+            raise ModelGatewayError("The configured model endpoint timed out") from exc
+        except httpx.HTTPStatusError as exc:
+            raise ModelGatewayError(
+                f"The configured model endpoint returned HTTP {exc.response.status_code}"
+            ) from exc
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ModelGatewayError("Could not communicate with the model endpoint") from exc
+
+        try:
+            content = response_payload["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise ModelGatewayError(
+                "The model endpoint returned an unexpected chat-completions response"
+            ) from exc
+        if not isinstance(content, str) or not content.strip():
+            raise ModelGatewayError("The model endpoint returned an empty response")
+        return content.strip()
