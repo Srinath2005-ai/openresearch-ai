@@ -125,6 +125,8 @@ def create_app(
         """Search PubMed metadata; results are candidates and are not saved automatically."""
         try:
             return await app.state.pubmed_client.search(query, max_results=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         except PubMedError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
 
