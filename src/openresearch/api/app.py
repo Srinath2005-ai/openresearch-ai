@@ -304,6 +304,10 @@ def create_app(
                     None,
                 )
                 if case is not None:
+                    evidence_header = (
+                        "Saved evidence records (claim paraphrases; not independently "
+                        "verified facts):"
+                    )
                     context_lines = [
                         "Current research case (persisted application state):",
                         f"Research question: {case.question}",
@@ -311,7 +315,7 @@ def create_app(
                         f"Context: {case.context or 'not supplied'}",
                         f"Constraints: {', '.join(case.constraints) or 'none supplied'}",
                         "",
-                        "Saved evidence records (claim paraphrases; not independently verified facts):",
+                        evidence_header,
                     ]
                     evidence_records = app.state.evidence_store.list_evidence(
                         research_id=case.research_id,
