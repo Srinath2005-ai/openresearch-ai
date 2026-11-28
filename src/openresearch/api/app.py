@@ -921,7 +921,10 @@ def create_app(
             if artifact.kind != "dataset":
                 raise HTTPException(
                     status_code=409,
-                    detail="Only a registered dataset artifact can be inspected as GEO Series Matrix.",
+                    detail=(
+                        "Only a registered dataset artifact can be inspected as "
+                        "GEO Series Matrix."
+                    ),
                 )
             if artifact.step_id is None:
                 raise HTTPException(
