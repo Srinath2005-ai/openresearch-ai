@@ -120,7 +120,8 @@ st.divider()
 st.header("Research evidence ledger")
 st.caption(
     "Register source metadata and curate paraphrased claims for a research case. "
-    "This local prototype does not search the literature, download papers, or extract claims automatically."
+    "This local prototype does not search the literature, download papers, "
+    "or extract claims automatically."
 )
 st.warning(
     "Claims start as unreviewed. An accepted status records a review action; it does not "
@@ -142,7 +143,9 @@ else:
         with st.form("create_research_case"):
             case_question = st.text_area(
                 "Research question",
-                placeholder="What specific scientific question will this evidence collection address?",
+                placeholder=(
+                    "What specific scientific question will this evidence collection address?"
+                ),
                 height=100,
             )
             case_discipline = st.text_input("Discipline (optional)")
