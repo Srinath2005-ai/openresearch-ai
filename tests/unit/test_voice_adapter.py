@@ -27,9 +27,7 @@ def test_transcribe_sends_audio_and_returns_text() -> None:
         api_key="test-key",
         transport=httpx.MockTransport(handler),
     )
-    assert run(voice.transcribe(b"fake wav payload")) == (
-        "Investigate OSMR in schizophrenia."
-    )
+    assert run(voice.transcribe(b"fake wav payload")) == ("Investigate OSMR in schizophrenia.")
 
 
 def test_synthesize_returns_mp3_bytes() -> None:
