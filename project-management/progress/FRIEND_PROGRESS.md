@@ -1,17 +1,9 @@
-# AI Platform Engineering Lead — Progress
+# Archived — Former AI Platform Workstream
 
-**Last updated:** 2026-11-28  
-**Status:** Awaiting implementation updates from the AI Platform Engineering Lead.
+**Status:** Retired on 2026-11-28.
 
-## Ownership
-FastAPI/API, LLM adapters and routing, LangGraph orchestration, literature/knowledge subsystem, project and conversation management, initial Streamlit UI, and AI-specific evaluation.
+The former two-lead team allocation has been cancelled. This file is retained as a historical repository artifact only; it does not represent an active role, assignment, or dependency.
 
-## Update format
-- Completed:
-- In progress:
-- Branch / PR:
-- Files changed:
-- Tests executed and results:
-- Decisions needed:
-- Blockers:
-- Next:
+AI platform, model integration, orchestration, knowledge retrieval, API, and UI work are now part of the single-owner roadmap in project-management/INTEGRATION_PLAN.md.
+
+Do not add new progress updates to this file.

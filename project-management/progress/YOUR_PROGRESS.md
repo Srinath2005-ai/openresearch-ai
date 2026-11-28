@@ -1,24 +1,113 @@
-# Scientific Engineering Lead — Progress
+# Project Owner — Development Progress
 
 **Last updated:** 2026-11-28  
-**Status:** Repository bootstrap and scientific subsystem planning.
+**Operating model:** Single owner; all workstreams are managed in one repository and sequenced through focused branches.  
+**Current application branch:** `feat/single-owner-app-foundation`  
+**Integration PR:** #6 — open, draft, unmerged.
 
-## Ownership
-Scientific tool SDK/registry, bioinformatics and transcriptomics workflows, protein sequence/structure analysis, AlphaFold integration, docking/MD adapters, scientific validation, provenance/reproducibility, OSMR benchmark, and integration oversight.
+## Product target
 
-## Update format
-- Completed:
-- In progress:
-- Branch / PR:
-- Files changed:
-- Tests executed and results:
-- Decisions needed:
-- Blockers:
-- Next:
+OpenResearch AI is intended to help a researcher investigate a scientific question through literature and dataset retrieval, validated analyses, structural workflows where justified, explicit approvals, traceable outputs, and reproducible reporting. The product should be conversational, with text and voice interaction. It must distinguish an actual executed result from a model-generated suggestion.
 
-## Initial next steps
-1. Finalize the scientific tool contract and execution lifecycle.
-2. Implement a small registry with strict input validation.
-3. Add provenance/artifact reference primitives.
-4. Select one lightweight, deterministic scientific tool for the first real integration test.
-5. Draft the OSMR benchmark manifest and evaluation rubric before running scientific analyses.
+The current branch implements a connected research-workflow prototype spanning all seven planned areas. It is not yet a fully autonomous scientific researcher or a production deployment.
+
+## Implemented workflow coverage
+
+### 1. Literature research and evidence
+- PubMed E-utilities search (ESearch/ESummary) returns bounded bibliographic metadata candidates.
+- A researcher explicitly saves selected sources to the evidence ledger.
+- PubMed abstract retrieval is available for selected records.
+- Source-linked evidence records capture paraphrased claims, locators, claim type, direction, study design, population/model, assessment rationale, and limitations.
+- Evidence begins unreviewed; review transitions are preserved in append-only history.
+
+**Boundary:** PubMed-focused retrieval is not a comprehensive/systematic multi-database review. No publisher PDF/full-text ingestion or full-text RAG is implemented. Claim extraction and source-faithfulness verification remain human-curated.
+
+### 2. Public dataset discovery and inspection
+- NCBI GEO Series metadata search.
+- Approval-gated GEO Series Matrix download to the private run workspace.
+- SHA-256 checksum and provenance registration.
+- Bounded streaming inspection of the compressed Series Matrix, including sample/feature counts, missing/nonnumeric values, and integer-like cell heuristics.
+
+**Boundary:** This is not a general dataset catalog or an end-to-end FASTQ/SRA processing pipeline. GEO Series Matrix files may be normalized/processed values. An integer-like matrix does not prove raw counts.
+
+### 3. Transcriptomics and pathways
+- PyDESeq2 workflow accepts researcher-uploaded raw non-negative integer count matrices and sample metadata, with explicit condition/reference levels, alpha, and CPU settings.
+- Gene-set over-representation can be run through GSEApy/Enrichr with a researcher-selected library.
+- External transfer to Enrichr requires a separate explicit approval flag.
+- Result artifacts are checksummed and linked to the run.
+
+**Boundary:** The current implementation does not transform raw FASTQ/SRA data into counts. It rejects unsuitable processed values rather than assuming they are raw counts. Enrichr sends selected gene identifiers to an external service.
+
+### 4. Protein sequence and structural biology
+- UniProt gene/taxon search with sequence records.
+- AlphaFold prediction metadata lookup and approval-gated PDB/mmCIF coordinate download.
+- Structure files are stored as checksummed run artifacts.
+
+**Boundary:** This does not provide a complete structure-quality review. Detailed pLDDT/PAE/domain assessment, experimental structure comparison, protein preparation, and binding-site validation are not yet implemented. AlphaFold models are predictions, not experimental structures.
+
+### 5. Molecular docking
+- Optional AutoDock Vina executor in Docker.
+- Requires a digest-pinned image, prepared receptor and ligand PDBQT inputs, a binding-site grid, parameters, and an approval-gated run.
+- Docker execution is configured with no network, read-only root, dropped capabilities, resource limits, and recorded outputs.
+
+**Boundary:** The app does not prepare receptors/ligands, infer a defensible binding site, or validate poses/interactions automatically. Docking is optional and must be scientifically justified. A Vina score is not an experimental binding affinity or proof of target engagement/efficacy. Molecular dynamics and GNINA are not implemented.
+
+### 6. Orchestration, approvals, and conversation
+- Persistent research cases, run/step state, plan snapshots, approval decisions, events, output manifests, and artifact references in SQLite.
+- Five supported scientific execution operations are typed in the plan step and persisted.
+- Every scientific execution endpoint checks that the approved step is bound to that exact operation type. A regression test rejects reuse of a DE approval for a GEO download route.
+- A case-linked conversational assistant stores message history and receives a bounded snapshot of saved evidence, source identifiers, recent runs, step statuses, and artifact checksums.
+- Chat instructions explicitly distinguish persisted curator data from verified science and do not allow free-form chat messages to launch scientific tools.
+- The Streamlit workspace has interactive tabs/forms for research planning, literature/dataset workflows, transcriptomics, protein/docking, evidence, run status, approvals, artifacts, and report downloads.
+
+**Boundary:** This is supervised, researcher-directed orchestration, not an autonomous agent loop. The chat agent can discuss the case state but does not itself call tool executors; users use explicit workflow controls. Approval is bound to an operation type, but is not yet cryptographically bound to the exact uploaded input bytes and full parameter set. The SQLite approval store is not user-identity authentication.
+
+### 7. Reproducible report generation
+- Generates a Markdown report from saved research question, plan, step states, approvals, source/evidence records, event history, and artifact manifest.
+- Registers the report as an artifact with size, media type, SHA-256 checksum, and provenance metadata.
+- Artifacts can be downloaded through run-scoped endpoints.
+
+**Boundary:** This is a transparent template report, not a peer-reviewed manuscript or an independent scientific interpretation. It does not yet create a polished figure-rich report with figures embedded inline or a publication-ready DOCX/PDF.
+
+## Interactive UI and voice
+
+- Streamlit is the current browser UI; it includes interactive forms, tabs, buttons, chat input, approval controls, uploads, status displays, and artifact downloads.
+- Text chat is persistent and scoped to the selected research case.
+- Microphone input uses the browser audio recorder. The backend transcribes the recording, submits the transcription to the assistant, and can synthesize the assistant reply for playback.
+- Voice messages are saved with a `voice_transcription` modality.
+- Voice uses a configured OpenAI-compatible speech-to-text/text-to-speech provider. Set `OPENRESEARCH_AUDIO_BASE_URL`, speech key, STT/TTS model, and voice settings as documented in `.env.example`.
+- The voice interaction is turn-based: record → transcribe → assistant response → optional spoken playback. It is not continuous, real-time, full-duplex voice. Text chat works without speech configuration.
+
+**Validation boundary:** Voice adapter and FastAPI transcription/speech endpoints have automated tests. The Streamlit workspace has passed lint/format checks but has not yet been manually smoke-tested in a browser. No live chat model or speech provider call was performed in CI.
+
+## Validation
+
+- Latest verified GitHub Actions CI run: **#188**.
+- Tested head: `e1e55dfc4c7887fd5290351062b11056048d55fa`.
+- Ruff lint: passed.
+- Ruff formatting: passed.
+- pytest: **63 passed**.
+- Provider integrations use mocked HTTP transports in tests. CI does not call live PubMed, GEO, UniProt, AlphaFold, Enrichr, hosted LLM, speech provider, or Docker Vina.
+
+## Deployment and operations boundary
+
+- Local single-user prototype.
+- No production authentication/authorization, user/tenant isolation, rate limiting for a multi-worker deployment, remote database, automated backup/restore, or operational monitoring.
+- Do not expose the current app/API publicly or point `app.synometix.in`/ `api.synometix.in` at it yet.
+- Heavy compute requires a separate Linux worker/server; the user's laptop is not the intended host for large transcriptomics or docking workloads.
+- Existing GoDaddy root website should remain untouched.
+
+## Previous repository work
+
+- Draft PRs #1–#5 remain open, unmerged, and untouched.
+- They contain earlier scientific SDK, FASTA, omics, 10x MEX, and exploratory OSMR benchmark work. Those branches must be reviewed and deliberately integrated before their code is considered part of this application.
+
+## Next milestones
+
+1. Manually smoke-test the Streamlit UI and voice flow with a configured speech provider; fix any interaction defects.
+2. Build a reproducible OSMR benchmark: freeze the evidence cutoff, search strings, retrieval date, inclusion/exclusion criteria, and screening log.
+3. Run a real GEO-to-analysis case only after selecting a dataset with appropriate raw count inputs and metadata; document why a dataset is suitable.
+4. Add structural confidence assessment and validated protein/ligand preparation before attempting docking.
+5. Bind approvals to exact input checksums and parameter manifests, not only the operation type.
+6. Improve report rendering with figures, tables, methods, citations, and machine-readable run manifests.
+7. Add production security, authentication, remote compute workers, backup/restore, and deployment only after these workflows have been reviewed.
