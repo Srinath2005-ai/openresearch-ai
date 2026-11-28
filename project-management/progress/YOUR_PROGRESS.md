@@ -22,33 +22,39 @@
 - Added research-scoped claim-level evidence records tied to both a source and a research case.
 - Captured claim type, relation to the research question, study design, population/model, limitations, source locator, and provisional assessment rationale.
 - New evidence starts unreviewed; review state changes are retained in append-only history.
-- Added API and Streamlit flows for case creation, source registration, evidence curation, and review.
+- Added PubMed metadata search using NCBI E-utilities ESearch and ESummary.
+- PubMed results are metadata-only candidates; the researcher explicitly saves individual records into the evidence ledger.
+- Added optional NCBI email/API-key environment configuration and an in-process request throttle for the single-worker prototype.
+- Added API and Streamlit flows for case creation, PubMed search, source registration, evidence curation, and review.
 - Added unit and API integration tests and updated local development documentation.
 
 ## Validation
 
-- GitHub Actions CI run #73 passed on head `e16069295122d2d45c0f29130a3c97d3f583fd94`.
+- GitHub Actions CI run #86 passed on head `416f0fdc92b4b95ddaac0a3a633ddbab87579719`.
 - Ruff lint passed.
 - Ruff format check passed.
-- pytest: 17 passed.
-- Tests use temporary SQLite databases and deterministic test fixtures; they do not access PubMed, Crossref, a live model endpoint, or scientific binaries.
+- pytest: 26 passed.
+- PubMed tests use mocked NCBI HTTP responses. No live PubMed query was executed by the test suite.
+- Tests do not call a live model endpoint or scientific binaries.
 
 ## Current limitations
 
-- Source metadata is entered manually. PubMed/Crossref retrieval, source metadata verification, full-text ingestion, and automated claim extraction are not implemented.
-- AI-assisted extraction can be labelled but is not generated or independently verified.
+- PubMed search is a bounded bibliographic metadata search, not a comprehensive/systematic literature review and not a search across all scholarly databases.
+- Search results are not automatically saved. Full text and abstracts are not downloaded or indexed.
+- Source metadata returned by PubMed is not independently verified against publisher records; full-text availability and reuse rights are not inferred.
+- Claims are manually curated. The platform does not yet extract claims automatically or verify that a paraphrase accurately represents the source.
 - Assessment levels are provisional curator judgments, not calibrated evidence grades.
 - Review history is append-only, but reviewer identity is not authenticated.
 - SQLite is a single-user local store; there is no multi-user tenancy, production authentication, remote database, or backup workflow.
-- Generated plans are not yet persisted as a run record.
+- Generated plans are not yet persisted as a complete run record.
 - No scientific tool execution, isolated workers, docking, molecular dynamics, or production deployment is included.
 - Streamlit has passed static linting but has not yet been manually smoke-tested in a browser. Live model inference has not been tested in this environment.
 
 ## Next milestones
 
-1. Add literature search/metadata retrieval through a documented public scholarly API, beginning with PubMed; keep source saving an explicit user action.
-2. Add evidence-quality appraisal templates and benchmark-specific search logs for the OSMR case.
-3. Persist plan/run state and bind approved plans to research cases.
+1. Add a reproducible OSMR search protocol with a frozen evidence cutoff, documented search strings, search date, and source screening decisions.
+2. Add evidence appraisal templates that separate study design, risk of bias, directness, consistency, and limitations; do not present the provisional labels as calibrated certainty.
+3. Persist research plans and their revisions as run records linked to research cases.
 4. Review and deliberately adopt reusable validated code from PRs #1–#5.
 5. Harden the tool SDK with persistent approvals, isolated execution, quotas, and artifact provenance.
 6. Implement one reproducible scientific workflow before adding heavier compute engines.
