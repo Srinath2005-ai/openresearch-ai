@@ -8,7 +8,6 @@ from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
 
 from openresearch.agents.research_planner import ResearchPlanner
-from openresearch.contracts.literature import PubMedSearchResponse
 from openresearch.contracts.evidence import (
     EvidenceInput,
     EvidenceRecord,
@@ -20,6 +19,7 @@ from openresearch.contracts.evidence import (
     SourceInput,
     SourceRecord,
 )
+from openresearch.contracts.literature import PubMedSearchResponse
 from openresearch.contracts.research import ResearchPlan, ResearchRequest
 from openresearch.llm.openai_compatible import (
     ModelConfigurationError,
