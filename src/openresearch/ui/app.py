@@ -201,7 +201,7 @@ else:
         with st.form("pubmed_search"):
             pubmed_query = st.text_input(
                 "PubMed query",
-                placeholder='OSMR AND (schizophrenia OR psychosis)',
+                placeholder="OSMR AND (schizophrenia OR psychosis)",
             )
             pubmed_limit = st.slider("Maximum results", min_value=1, max_value=50, value=20)
             search_pubmed_clicked = st.form_submit_button("Search PubMed")
