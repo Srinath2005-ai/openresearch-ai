@@ -1,5 +1,7 @@
 """Tests for the research planning service."""
 
+import asyncio
+
 import pytest
 
 from openresearch.agents.research_planner import ResearchPlanner
@@ -17,7 +19,9 @@ class StubModel:
         response_model: type[ResearchPlan],
     ) -> ResearchPlan:
         assert "Do not claim that any search" in system_prompt
-        assert "test question" in user_prompt
+        assert "json_schema" not in system_prompt
+        assert "Investigate this test question carefully." in user_prompt
+        assert "Required JSON schema" not in user_prompt
         return response_model.model_validate(
             {
                 "summary": "A staged plan to investigate the supplied test question.",
@@ -40,12 +44,11 @@ class StubModel:
         )
 
 
-@pytest.mark.asyncio
-async def test_planner_returns_validated_research_plan() -> None:
+def test_planner_returns_validated_research_plan() -> None:
     planner = ResearchPlanner(StubModel())
     request = ResearchRequest(question="Investigate this test question carefully.")
 
-    plan = await planner.create_plan(request)
+    plan = asyncio.run(planner.create_plan(request))
 
     assert isinstance(plan, ResearchPlan)
     assert len(plan.steps) == 1
