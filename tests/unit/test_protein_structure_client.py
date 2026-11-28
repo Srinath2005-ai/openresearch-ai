@@ -71,9 +71,7 @@ def test_alphafold_download_saves_checksum_and_rejects_missing_format(tmp_path) 
     from openresearch.contracts.structure import StructurePrediction
 
     client = ProteinStructureClient(
-        transport=httpx.MockTransport(
-            lambda request: httpx.Response(200, content=b"data_test\n")
-        )
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, content=b"data_test\n"))
     )
     prediction = StructurePrediction(
         accession="Q12345",
