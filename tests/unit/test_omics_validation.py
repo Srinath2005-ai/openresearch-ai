@@ -6,7 +6,9 @@ from openresearch.validation.omics import (
     ExpressionValueKind,
     OmicsFormatError,
     validate_expression_matrix,
+    validate_expression_matrix_stream,
     validate_sample_metadata,
+    validate_sample_metadata_stream,
 )
 
 
@@ -219,4 +221,67 @@ def test_rejects_invalid_metadata_options() -> None:
             "sample_id\tcondition\nS1\tcase\n",
             expected_sample_ids=("S1",),
             required_columns=("condition", "condition"),
+        )
+
+
+
+def test_expression_stream_consumes_a_single_pass_iterator() -> None:
+    lines = iter(
+        [
+            "gene_id\tS1\tS2\n",
+            "GENE1\t0\t4\n",
+            "GENE2\t5\t9\n",
+        ]
+    )
+
+    summary = validate_expression_matrix_stream(
+        lines,
+        value_kind="integer_counts",
+    )
+
+    assert summary.feature_count == 2
+    assert summary.sample_ids == ("S1", "S2")
+    assert summary.numeric_cell_count == 4
+
+
+def test_metadata_stream_consumes_a_single_pass_iterator() -> None:
+    lines = iter(
+        [
+            "sample_id\tcondition\n",
+            "S2\tcase\n",
+            "S1\tcontrol\n",
+        ]
+    )
+
+    summary = validate_sample_metadata_stream(
+        lines,
+        expected_sample_ids=("S1", "S2"),
+        required_columns=("condition",),
+    )
+
+    assert summary.sample_ids == ("S2", "S1")
+    assert summary.sample_count == 2
+
+
+def test_expression_stream_accepts_utf8_bom_in_first_header_column() -> None:
+    summary = validate_expression_matrix_stream(
+        iter(["\ufeffgene_id\tS1\n", "GENE1\t1\n"]),
+        value_kind="integer_counts",
+    )
+
+    assert summary.feature_id_column == "gene_id"
+
+
+def test_metadata_identifier_arguments_must_contain_strings() -> None:
+    with pytest.raises(TypeError, match="only strings"):
+        validate_sample_metadata(
+            "sample_id\nS1\n",
+            expected_sample_ids=("S1", 7),  # type: ignore[arg-type]
+        )
+
+    with pytest.raises(TypeError, match="only strings"):
+        validate_sample_metadata(
+            "sample_id\tcondition\nS1\tcase\n",
+            expected_sample_ids=("S1",),
+            required_columns=("condition", 7),  # type: ignore[arg-type]
         )
