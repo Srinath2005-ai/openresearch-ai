@@ -1,6 +1,5 @@
 """Tests for the constrained Docker-based AutoDock Vina executor."""
 
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
