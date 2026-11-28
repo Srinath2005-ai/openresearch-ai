@@ -57,3 +57,25 @@ def test_optional_workstreams_have_explicit_entry_gates() -> None:
 
     assert optional_or_conditional
     assert all(item.get("entry_gate") for item in optional_or_conditional)
+
+
+def test_initial_screening_manifest_is_explicitly_provisional() -> None:
+    manifest = _load_json("source_manifest.initial_screening.json")
+    sources = manifest["sources"]
+
+    assert manifest["manifest_version"] == "1.0.0"
+    assert manifest["evidence_cutoff_date"] is None
+    assert len(sources) >= 6
+    source_ids = [item["source_id"] for item in sources]
+    assert len(source_ids) == len(set(source_ids))
+    assert all(item["inclusion_decision"] == "pending" for item in sources)
+    assert all(item["content_sha256"] is None for item in sources)
+
+
+def test_initial_screening_log_does_not_claim_a_frozen_review() -> None:
+    log = (BENCHMARK_DIR / "source_screening_log.md").read_text(encoding="utf-8")
+
+    assert "Provisional screening only" in log
+    assert "not a frozen systematic review" in log
+    assert "All records" in log
+    assert "No data files have been downloaded" in log
