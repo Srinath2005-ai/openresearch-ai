@@ -308,9 +308,7 @@ def test_voice_api_transcribes_audio_and_synthesizes_assistant_reply(tmp_path) -
         },
     )
     assert transcription.status_code == 200
-    assert transcription.json()["text"] == (
-        "Investigate the role of OSMR in schizophrenia."
-    )
+    assert transcription.json()["text"] == "Investigate the role of OSMR in schizophrenia."
 
     speech = request_api(
         app,
