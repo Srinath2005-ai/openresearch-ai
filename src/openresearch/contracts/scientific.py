@@ -2,10 +2,10 @@
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Any, Literal
+from typing import Literal
 from uuid import UUID, uuid4
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, JsonValue, field_validator, model_validator
 
 from openresearch.contracts.base import (
     CONTRACT_SCHEMA_VERSION,
@@ -39,6 +39,33 @@ class ApprovalState(StrEnum):
     REJECTED = "rejected"
 
 
+class ArtifactProvenance(StrictContract):
+    """Small, typed provenance record associated with an artifact."""
+
+    source_name: str | None = Field(default=None, max_length=500)
+    source_uri: str | None = Field(default=None, max_length=2048)
+    source_version: str | None = Field(default=None, max_length=200)
+    license: str | None = Field(default=None, max_length=500)
+    retrieved_at: datetime | None = None
+    producer_tool_id: str | None = Field(default=None, max_length=200)
+    producer_tool_version: str | None = Field(default=None, max_length=50)
+    input_artifact_ids: list[str] = Field(default_factory=list)
+    parameters_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+
+    @field_validator("retrieved_at")
+    @classmethod
+    def validate_retrieved_at_timezone(cls, value: datetime | None) -> datetime | None:
+        if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+            raise ValueError("retrieved_at must include timezone information")
+        return value
+
+    @model_validator(mode="after")
+    def validate_producer_identity(self) -> "ArtifactProvenance":
+        if bool(self.producer_tool_id) != bool(self.producer_tool_version):
+            raise ValueError("producer_tool_id and producer_tool_version must be set together")
+        return self
+
+
 class ArtifactRef(TimestampedContract):
     """Reference to an artifact; large binary content is never embedded here."""
 
@@ -49,6 +76,7 @@ class ArtifactRef(TimestampedContract):
     size_bytes: int | None = Field(default=None, ge=0)
     sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     access: ArtifactAccess = ArtifactAccess.INTERNAL
+    provenance: ArtifactProvenance | None = None
 
     @field_validator("uri")
     @classmethod
@@ -68,11 +96,10 @@ class ToolRequest(TimestampedContract):
     correlation_id: UUID = Field(default_factory=uuid4)
     tool_id: str = Field(min_length=3, max_length=200, pattern=r"^[a-z][a-z0-9_.-]+$")
     tool_version: str = Field(pattern=r"^\d+\.\d+\.\d+$")
-    inputs: dict[str, Any]
+    inputs: dict[str, JsonValue]
     input_artifacts: list[ArtifactRef] = Field(default_factory=list)
     requested_by: str | None = Field(default=None, min_length=1, max_length=200)
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
-    
     created_at: datetime = Field(default_factory=utc_now)
 
     @field_validator("created_at")
@@ -89,7 +116,7 @@ class ToolError(StrictContract):
     code: str = Field(pattern=r"^[A-Z][A-Z0-9_]{1,79}$")
     message: str = Field(min_length=1, max_length=1000)
     retryable: bool = False
-    details: dict[str, Any] = Field(default_factory=dict)
+    details: dict[str, JsonValue] = Field(default_factory=dict)
 
 
 class ToolResult(StrictContract):
@@ -99,7 +126,7 @@ class ToolResult(StrictContract):
     request_id: UUID
     execution_id: UUID
     status: ToolStatus
-    output: dict[str, Any] = Field(default_factory=dict)
+    output: dict[str, JsonValue] = Field(default_factory=dict)
     output_artifacts: list[ArtifactRef] = Field(default_factory=list)
     errors: list[ToolError] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
@@ -132,24 +159,33 @@ class ToolResult(StrictContract):
 class ApprovalDecision(TimestampedContract):
     """Approval evidence supplied by a trusted application-side approval service.
 
-    Do not accept an ApprovalDecision directly from an LLM or an untrusted client.
-    The application must authenticate the approver and persist the decision.
+    The request digest binds approval to the exact requested tool, version, inputs,
+    project/run, and input artifact references. Do not accept these objects directly
+    from an LLM or an untrusted client; authenticate the approver and persist decisions.
     """
 
     schema_version: Literal["1.0"] = CONTRACT_SCHEMA_VERSION
     approval_id: UUID = Field(default_factory=uuid4)
     request_id: UUID
+    request_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
     state: ApprovalState
     decided_by: str = Field(min_length=1, max_length=200)
     reason: str | None = Field(default=None, max_length=2000)
+    expires_at: datetime | None = None
     created_at: datetime = Field(default_factory=utc_now)
 
-    @field_validator("created_at")
+    @field_validator("created_at", "expires_at")
     @classmethod
-    def validate_created_at_timezone(cls, value: datetime) -> datetime:
-        if value.tzinfo is None or value.utcoffset() is None:
-            raise ValueError("created_at must include timezone information")
+    def validate_timestamp_timezone(cls, value: datetime | None) -> datetime | None:
+        if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+            raise ValueError("approval timestamps must include timezone information")
         return value
+
+    @model_validator(mode="after")
+    def validate_expiry(self) -> "ApprovalDecision":
+        if self.expires_at is not None and self.expires_at <= self.created_at:
+            raise ValueError("expires_at must be later than created_at")
+        return self
 
 
 class ExecutionRecord(StrictContract):
@@ -166,7 +202,9 @@ class ExecutionRecord(StrictContract):
     started_at: datetime
     completed_at: datetime
     duration_ms: int = Field(ge=0)
+    request_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     input_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    input_artifact_ids: list[str] = Field(default_factory=list)
     approval_id: UUID | None = None
     output_artifact_ids: list[str] = Field(default_factory=list)
     error_codes: list[str] = Field(default_factory=list)
