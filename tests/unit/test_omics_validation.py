@@ -125,11 +125,7 @@ def test_rejects_invalid_expression_matrix_options(kwargs: dict[str, object]) ->
 
 
 def test_validates_metadata_and_aligns_sample_ids_independent_of_order() -> None:
-    metadata = (
-        "sample_id\tcondition\tbatch\n"
-        "S2\tcase\tB1\n"
-        "S1\tcontrol\tB1\n"
-    )
+    metadata = "sample_id\tcondition\tbatch\nS2\tcase\tB1\nS1\tcontrol\tB1\n"
 
     summary = validate_sample_metadata(
         metadata,
