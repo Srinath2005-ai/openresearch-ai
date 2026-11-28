@@ -299,12 +299,90 @@ def create_app(
                     None,
                 )
                 if case is not None:
-                    context = (
-                        f"Research question: {case.question}\n"
-                        f"Discipline: {case.discipline or 'not specified'}\n"
-                        f"Context: {case.context or 'not supplied'}\n"
-                        f"Constraints: {', '.join(case.constraints) or 'none supplied'}"
+                    context_lines = [
+                        "Current research case (persisted application state):",
+                        f"Research question: {case.question}",
+                        f"Discipline: {case.discipline or 'not specified'}",
+                        f"Context: {case.context or 'not supplied'}",
+                        f"Constraints: {', '.join(case.constraints) or 'none supplied'}",
+                        "",
+                        "Saved evidence records (claim paraphrases; not independently verified facts):",
+                    ]
+                    evidence_records = app.state.evidence_store.list_evidence(
+                        research_id=case.research_id,
+                        limit=15,
                     )
+                    source_records = app.state.evidence_store.list_sources(limit=500)
+                    sources_by_id = {
+                        source.source_id: source
+                        for source in source_records
+                    }
+                    if not evidence_records:
+                        context_lines.append("No claim-level evidence records are saved.")
+                    for evidence in evidence_records:
+                        source = sources_by_id.get(evidence.source_id)
+                        source_title = source.title if source else str(evidence.source_id)
+                        source_identifier = (
+                            source.doi or source.pmid or str(source.url)
+                            if source
+                            else str(evidence.source_id)
+                        )
+                        context_lines.extend(
+                            [
+                                (
+                                    f"- Claim: {evidence.claim_text[:900]} "
+                                    f"[{evidence.claim_type}; {evidence.direction}; "
+                                    f"review={evidence.review_status}]"
+                                ),
+                                (
+                                    f"  Source: {source_title}; identifier={source_identifier}; "
+                                    f"locator={evidence.source_locator}"
+                                ),
+                                (
+                                    f"  Study design: {evidence.study_design}; "
+                                    f"assessment={evidence.assessment_level}; "
+                                    f"limitations={'; '.join(evidence.limitations[:5])}"
+                                ),
+                            ]
+                        )
+                    context_lines.extend(["", "Recent execution runs and artifacts:"])
+                    recent_runs = app.state.execution_store.list_runs(
+                        research_id=case.research_id,
+                        limit=5,
+                    )
+                    if not recent_runs:
+                        context_lines.append("No research runs have been saved.")
+                    for research_run in recent_runs:
+                        context_lines.append(
+                            f"- Run {research_run.run_id}: {research_run.title}; "
+                            f"status={research_run.status}"
+                        )
+                        for step in research_run.steps[:10]:
+                            context_lines.append(
+                                f"  - {step.title}; operation={step.execution_operation or 'planning-only'}; "
+                                f"status={step.status}; approval={step.approval_status}"
+                            )
+                            if step.output_manifest:
+                                context_lines.append(
+                                    f"    Recorded output manifest: {str(step.output_manifest)[:1_000]}"
+                                )
+                        artifacts = app.state.execution_store.list_artifacts(
+                            research_run.run_id
+                        )
+                        for artifact in artifacts[-5:]:
+                            context_lines.append(
+                                f"  - Artifact: {artifact.name}; kind={artifact.kind}; "
+                                f"sha256={artifact.sha256}; bytes={artifact.size_bytes}"
+                            )
+                    context_lines.extend(
+                        [
+                            "",
+                            "Interpretation rule: evidence review status is a curation state, "
+                            "not a scientific truth label. Run completion is technical status, "
+                            "not proof of scientific validity.",
+                        ]
+                    )
+                    context = "\n".join(context_lines)[:16_000]
             messages = app.state.execution_store.list_chat_messages_for_model(
                 conversation_id, limit=20
             )
