@@ -1,36 +1,50 @@
 # Shared Interface Contracts
 
-**Status:** Draft requirements; exact schemas are not yet frozen.
+**Status:** Proposed implementation v1.0; joint review required before freezing.
 
-The AI orchestration layer and scientific execution layer must communicate through versioned, validated contracts. Do not maintain divergent copies of the same request/result models.
+The AI orchestration layer and scientific execution layer communicate through versioned, validated contracts. This implementation is owned jointly; the AI Platform Engineering Lead should review it before building orchestration adapters.
 
-## Required contract families
-- `ResearchRequest`: project/run context, research question, scope, constraints, user intent.
-- `ResearchPlan`: ordered steps, dependencies, proposed tools/sources, resource estimates, risk classification, approval requirements.
-- `ToolRequest`: tool ID/version, validated structured inputs, artifact references, run/correlation IDs, requested resource profile.
-- `ToolResult`: status, structured output, artifact references, warnings, machine-readable errors, validation summary.
-- `ApprovalRequest`: action summary, reason, risk, resource/data impact, expiration, decision identity/time.
-- `ExecutionRecord`: request/result linkage, tool version, parameters, timestamps, environment, logs, approval evidence, retry/idempotency information.
-- `ArtifactRef`: stable artifact ID/URI, media type, size, checksum, provenance, access classification.
-- `ReportManifest`: report sections, source references, method/run/artifact links, limitations.
+## Implemented contracts
 
-## Cross-cutting requirements
-Every relevant contract should include:
-- explicit schema version;
-- stable project, run, and correlation identifiers;
-- structured status/error information;
-- timestamps with timezone;
-- typed references rather than embedding large files;
-- provenance and integrity metadata where applicable;
-- backward-compatibility policy.
+| Contract | Purpose |
+|---|---|
+| `ToolRequest` | Request/project/run IDs, exact tool ID/version, JSON inputs, input artifact refs, requester, idempotency key, UTC timestamp |
+| `ToolResult` | Terminal status, structured JSON output, output artifact refs, warnings, machine-readable errors, schema-validation flag, timing |
+| `ApprovalDecision` | Approver identity, approved/rejected state, request ID, canonical request SHA-256, optional expiry |
+| `ArtifactRef` | Stable artifact URI, media type, size, checksum, access classification, creation time, provenance |
+| `ArtifactProvenance` | Source/version/license/retrieval metadata or producing tool/version, parameters digest, and input artifact IDs |
+| `ExecutionRecord` | Request/run/tool identity, status/timing, request and input digests, input/output artifact IDs, approval ID, error codes |
 
-## Design requirements
-- Use strict Pydantic models; reject unknown fields at external trust boundaries unless extension fields are explicitly designed.
-- Do not use arbitrary dictionaries as a substitute for typed domain models.
-- Separate user-facing prose from machine-readable status and error codes.
-- Model approval and refusal as explicit lifecycle states.
-- Tool output schema validation must be separate from domain-specific scientific validation.
-- Define idempotency and retry semantics before supporting retries for operations with side effects.
+All contract models use Pydantic strict mode and reject unknown fields. The schema version is `1.0`; tool implementations are separately versioned with `MAJOR.MINOR.PATCH`.
 
-## Next step
-The two leads must jointly review and freeze the initial schemas before substantial agent/tool integration. Add contract tests and a schema-versioning policy in the same change.
+## Approval integrity
+Approvals must be issued by a trusted application-side service, never by an LLM. An approval is bound to both:
+- the exact `request_id`; and
+- SHA-256 of canonical JSON serialization of the full request, including tool ID/version, project/run, inputs, and input artifact references.
+
+A changed payload, tool version, or artifact reference invalidates the approval. Optional expiry is enforced by the executor. The approval service remains responsible for authenticating the approver, persisting decisions, and applying authorization policy.
+
+Use `openresearch.contracts.digests.canonical_json_sha256` to generate the same digest in the approval service and executor.
+
+## Execution lifecycle
+1. Validate and hash the JSON-compatible request envelope.
+2. Resolve an explicitly registered tool by exact ID and version.
+3. Validate inputs against that tool's Pydantic input model.
+4. Enforce the required approval decision, including digest match and expiry.
+5. Execute the adapter.
+6. Validate output against its Pydantic output model.
+7. Return a structured `ToolResult` and `ExecutionRecord`.
+
+A successful process return is not equivalent to scientific validation. Output schema validation and domain-specific scientific validation must remain separate.
+
+## Current executor boundary
+The initial executor is in-process and is not a sandbox. It has no enforced timeout, cancellation, resource quotas, filesystem isolation, or network policy. Only trusted, deterministic, short-running adapters may be registered. External scientific binaries and arbitrary/user-provided code are out of scope until the isolated runner is implemented.
+
+## Contracts still to design jointly
+- `ResearchRequest` and `ResearchPlan`
+- Full `ApprovalRequest` and policy/risk taxonomy
+- Persistent execution state, retry/idempotency semantics, and recovery
+- Report manifest and source-citation model
+- Storage and artifact lifecycle/access-control contracts
+
+Do not treat this proposal as frozen until both engineering leads review it. Contract changes require compatibility tests and an explicit schema-versioning decision.
