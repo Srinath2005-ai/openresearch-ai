@@ -61,3 +61,16 @@ def test_voice_adapter_surfaces_provider_failure() -> None:
     )
     with pytest.raises(VoiceGatewayError, match="HTTP 503"):
         run(voice.synthesize("Speak this response."))
+
+
+def test_voice_configuration_requires_an_explicit_audio_endpoint(monkeypatch) -> None:
+    monkeypatch.delenv("OPENRESEARCH_AUDIO_BASE_URL", raising=False)
+    monkeypatch.setenv("OPENRESEARCH_LLM_BASE_URL", "http://localhost:11434/v1")
+    monkeypatch.setenv("OPENRESEARCH_LLM_API_KEY", "text-only-key")
+
+    assert OpenAICompatibleVoice.from_env() is None
+
+    monkeypatch.setenv("OPENRESEARCH_AUDIO_BASE_URL", "https://audio.example.test/v1")
+    voice = OpenAICompatibleVoice.from_env()
+
+    assert voice is not None
