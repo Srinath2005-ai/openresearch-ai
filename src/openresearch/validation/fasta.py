@@ -145,9 +145,7 @@ def parse_fasta(
     if isinstance(min_length, bool) or not isinstance(min_length, int) or min_length < 1:
         raise ValueError("min_length must be a positive integer.")
     if max_records is not None and (
-        isinstance(max_records, bool)
-        or not isinstance(max_records, int)
-        or max_records < 1
+        isinstance(max_records, bool) or not isinstance(max_records, int) or max_records < 1
     ):
         raise ValueError("max_records must be a positive integer or None.")
     if not isinstance(allow_ambiguous, bool):
