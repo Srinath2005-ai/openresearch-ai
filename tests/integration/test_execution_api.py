@@ -1,0 +1,164 @@
+"""Integration tests for research run approvals, conversations, and reports."""
+
+import asyncio
+
+import httpx
+
+from openresearch.api.app import create_app
+
+
+def request_api(app, method: str, path: str, payload: dict | None = None):
+    async def request():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://openresearch.test",
+        ) as client:
+            return await client.request(method, path, json=payload)
+
+    return asyncio.run(request())
+
+
+class StubConversationAgent:
+    async def reply(self, messages, *, research_context=None):
+        assert messages[-1]["role"] == "user"
+        return "I will distinguish observed evidence from hypotheses."
+
+
+def test_run_approval_conversation_and_report_lifecycle(tmp_path) -> None:
+    app = create_app(
+        load_from_environment=False,
+        database_path=tmp_path / "app.sqlite3",
+        conversation_agent=StubConversationAgent(),
+    )
+    case_response = request_api(
+        app,
+        "POST",
+        "/api/v1/research/cases",
+        {
+            "question": "Investigate evidence for OSMR involvement in schizophrenia.",
+            "discipline": "neuroscience",
+        },
+    )
+    assert case_response.status_code == 201
+    research_id = case_response.json()["research_id"]
+
+    run_response = request_api(
+        app,
+        "POST",
+        "/api/v1/research/runs",
+        {
+            "research_id": research_id,
+            "title": "OSMR evidence workflow",
+            "request": {
+                "question": "Investigate evidence for OSMR involvement in schizophrenia.",
+                "discipline": "neuroscience",
+            },
+            "plan": {
+                "summary": "A staged evidence assessment.",
+                "steps": [
+                    {
+                        "title": "Retrieve literature",
+                        "objective": "Identify relevant publications for screening.",
+                        "method": "Run a documented PubMed query and inspect records.",
+                        "approval_required": True,
+                        "approval_reason": "External service requests require approval.",
+                    }
+                ],
+            },
+        },
+    )
+    assert run_response.status_code == 201
+    run = run_response.json()
+    assert run["status"] == "awaiting_approval"
+    step_id = run["steps"][0]["step_id"]
+
+    approval = request_api(
+        app,
+        "POST",
+        f"/api/v1/research/runs/{run['run_id']}/steps/{step_id}/approval",
+        {
+            "decision": "approve",
+            "rationale": "Limit retrieval to public bibliographic metadata.",
+        },
+    )
+    assert approval.status_code == 200
+    assert approval.json()["status"] == "approved"
+
+    conversation = request_api(
+        app,
+        "POST",
+        "/api/v1/conversations",
+        {"research_id": research_id, "title": "OSMR discussion"},
+    )
+    assert conversation.status_code == 201
+    conversation_id = conversation.json()["conversation_id"]
+
+    reply = request_api(
+        app,
+        "POST",
+        f"/api/v1/conversations/{conversation_id}/messages",
+        {"content": "Does association establish causality?"},
+    )
+    assert reply.status_code == 200
+    assert reply.json()["message"]["role"] == "assistant"
+    history = request_api(
+        app,
+        "GET",
+        f"/api/v1/conversations/{conversation_id}/messages",
+    )
+    assert [message["role"] for message in history.json()] == ["user", "assistant"]
+
+    report = request_api(
+        app,
+        "POST",
+        f"/api/v1/research/runs/{run['run_id']}/report",
+    )
+    assert report.status_code == 200
+    assert "Research question" in report.json()["report"]
+    assert "Interpretation and limitations" in report.json()["report"]
+    assert report.json()["artifact"]["kind"] == "report"
+
+    artifact_id = report.json()["artifact"]["artifact_id"]
+    download = request_api(
+        app,
+        "GET",
+        f"/api/v1/research/runs/{run['run_id']}/artifacts/{artifact_id}/download",
+    )
+    assert download.status_code == 200
+    assert download.headers["content-type"].startswith("text/markdown")
+
+
+def test_conversation_endpoint_rejects_unconfigured_model(tmp_path) -> None:
+    app = create_app(load_from_environment=False, database_path=tmp_path / "app.sqlite3")
+    conversation = request_api(
+        app,
+        "POST",
+        "/api/v1/conversations",
+        {"title": "Unconfigured chat"},
+    )
+    conversation_id = conversation.json()["conversation_id"]
+    response = request_api(
+        app,
+        "POST",
+        f"/api/v1/conversations/{conversation_id}/messages",
+        {"content": "Hello"},
+    )
+    assert response.status_code == 503
+
+
+def test_pathway_endpoint_requires_external_data_transfer_approval(tmp_path) -> None:
+    app = create_app(load_from_environment=False, database_path=tmp_path / "app.sqlite3")
+    # A nonexistent run is irrelevant: the service must reject missing transfer approval first.
+    from uuid import uuid4
+
+    response = request_api(
+        app,
+        "POST",
+        f"/api/v1/research/runs/{uuid4()}/steps/{uuid4()}/analysis/pathways",
+        {
+            "genes": ["OSMR", "JAK1"],
+            "gene_set_library": "GO_Biological_Process_2023",
+            "external_service_approved": False,
+        },
+    )
+    assert response.status_code == 403
