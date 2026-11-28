@@ -1,13 +1,23 @@
 """Integration tests for the first FastAPI application slice."""
 
-from fastapi.testclient import TestClient
+import asyncio
+
+import httpx
 
 from openresearch.agents.research_planner import ResearchPlanner
 from openresearch.api.app import create_app
 
 
 class StubModel:
-    async def complete_json(self, *, system_prompt, user_prompt, response_model):
+    """Deterministic chat model for API integration tests."""
+
+    async def complete_json(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        response_model,
+    ):
         return response_model.model_validate(
             {
                 "summary": "A test plan for validating the API integration.",
@@ -30,10 +40,23 @@ class StubModel:
         )
 
 
-def test_health_reports_model_and_execution_readiness() -> None:
-    client = TestClient(create_app(planner=ResearchPlanner(StubModel())))
+def request_api(app, method: str, path: str, payload: dict | None = None):
+    """Make an in-process ASGI request without Starlette's deprecated TestClient."""
+    async def send_request():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(
+            transport=transport,
+            base_url="http://openresearch.test",
+        ) as client:
+            return await client.request(method, path, json=payload)
 
-    response = client.get("/health")
+    return asyncio.run(send_request())
+
+
+def test_health_reports_model_and_execution_readiness() -> None:
+    app = create_app(planner=ResearchPlanner(StubModel()))
+
+    response = request_api(app, "GET", "/health")
 
     assert response.status_code == 200
     assert response.json() == {
@@ -44,11 +67,13 @@ def test_health_reports_model_and_execution_readiness() -> None:
 
 
 def test_plan_endpoint_returns_structured_plan_without_tool_execution() -> None:
-    client = TestClient(create_app(planner=ResearchPlanner(StubModel())))
+    app = create_app(planner=ResearchPlanner(StubModel()))
 
-    response = client.post(
+    response = request_api(
+        app,
+        "POST",
         "/api/v1/research/plans",
-        json={"question": "Investigate the sample research question."},
+        {"question": "Investigate the sample research question."},
     )
 
     assert response.status_code == 200
@@ -56,11 +81,13 @@ def test_plan_endpoint_returns_structured_plan_without_tool_execution() -> None:
 
 
 def test_plan_endpoint_fails_clearly_when_model_is_not_configured() -> None:
-    client = TestClient(create_app(load_from_environment=False))
+    app = create_app(load_from_environment=False)
 
-    response = client.post(
+    response = request_api(
+        app,
+        "POST",
         "/api/v1/research/plans",
-        json={"question": "Investigate the sample research question."},
+        {"question": "Investigate the sample research question."},
     )
 
     assert response.status_code == 503
