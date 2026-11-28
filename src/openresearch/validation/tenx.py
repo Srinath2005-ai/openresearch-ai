@@ -9,7 +9,6 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-
 _INTEGER_TOKEN = re.compile(r"[0-9]+\Z")
 
 
