@@ -323,10 +323,7 @@ def create_app(
                         limit=15,
                     )
                     source_records = app.state.evidence_store.list_sources(limit=500)
-                    sources_by_id = {
-                        source.source_id: source
-                        for source in source_records
-                    }
+                    sources_by_id = {source.source_id: source for source in source_records}
                     if not evidence_records:
                         context_lines.append("No claim-level evidence records are saved.")
                     for evidence in evidence_records:
@@ -380,9 +377,7 @@ def create_app(
                                     + str(step.output_manifest)[:1_000]
                                 )
                                 context_lines.append(output_summary)
-                        artifacts = app.state.execution_store.list_artifacts(
-                            research_run.run_id
-                        )
+                        artifacts = app.state.execution_store.list_artifacts(research_run.run_id)
                         for artifact in artifacts[-5:]:
                             context_lines.append(
                                 f"  - Artifact: {artifact.name}; kind={artifact.kind}; "
@@ -1033,10 +1028,7 @@ def create_app(
             if artifact.kind != "dataset":
                 raise HTTPException(
                     status_code=409,
-                    detail=(
-                        "Only a registered dataset artifact can be inspected as "
-                        "GEO Series Matrix."
-                    ),
+                    detail="Only a registered dataset artifact can be inspected as GEO Series Matrix.",
                 )
             if artifact.step_id is None:
                 raise HTTPException(
@@ -1058,9 +1050,7 @@ def create_app(
                     status_code=422,
                     detail="Dataset artifact is missing its GEO accession provenance.",
                 )
-            dataset_path = app.state.artifact_workspace.resolve_artifact(
-                artifact.relative_path
-            )
+            dataset_path = app.state.artifact_workspace.resolve_artifact(artifact.relative_path)
             report = await run_in_threadpool(
                 inspect_geo_series_matrix,
                 dataset_path,
