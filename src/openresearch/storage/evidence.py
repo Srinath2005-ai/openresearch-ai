@@ -325,6 +325,15 @@ class SQLiteEvidenceStore:
             ).fetchall()
         return [self._evidence_from_row(row) for row in rows]
 
+    def get_evidence(self, evidence_id: UUID) -> EvidenceRecord | None:
+        """Return one evidence record, or None when it does not exist."""
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM evidence WHERE evidence_id = ?",
+                (str(evidence_id),),
+            ).fetchone()
+        return self._evidence_from_row(row) if row is not None else None
+
     def review_evidence(
         self,
         evidence_id: UUID,
