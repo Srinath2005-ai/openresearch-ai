@@ -21,12 +21,12 @@ from openresearch.contracts.evidence import (
 )
 from openresearch.contracts.literature import PubMedSearchResponse
 from openresearch.contracts.research import ResearchPlan, ResearchRequest
+from openresearch.literature.pubmed import PubMedClient, PubMedError
 from openresearch.llm.openai_compatible import (
     ModelConfigurationError,
     ModelGatewayError,
     OpenAICompatibleChatModel,
 )
-from openresearch.literature.pubmed import PubMedClient, PubMedError
 from openresearch.storage.evidence import (
     DuplicateSourceError,
     EvidenceNotFoundError,
