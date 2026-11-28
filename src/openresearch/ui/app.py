@@ -12,6 +12,7 @@ st.set_page_config(
 )
 
 api_url = os.getenv("OPENRESEARCH_API_URL", "http://127.0.0.1:8000").rstrip("/")
+api_available = False
 
 st.title("OpenResearch AI")
 st.caption("A research planning workspace — scientific execution is not enabled yet.")
@@ -22,6 +23,7 @@ with st.sidebar:
         health_response = httpx.get(f"{api_url}/health", timeout=5.0)
         health_response.raise_for_status()
         health = health_response.json()
+        api_available = True
         st.success("API connected")
         st.write("LLM planning:", "Configured" if health["llm_configured"] else "Not configured")
         st.write(
@@ -112,3 +114,325 @@ if plan:
             st.markdown(f"### {label.replace('_', ' ').title()}")
             for entry in entries:
                 st.write(f"- {entry}")
+
+
+st.divider()
+st.header("Research evidence ledger")
+st.caption(
+    "Register source metadata and curate paraphrased claims for a research case. "
+    "This local prototype does not search the literature, download papers, or extract claims automatically."
+)
+st.warning(
+    "Claims start as unreviewed. An accepted status records a review action; it does not "
+    "prove that the underlying science is valid. Verify every claim against its cited source."
+)
+
+if not api_available:
+    st.info("Connect the API to use persistent research cases and the evidence ledger.")
+else:
+    try:
+        cases_response = httpx.get(f"{api_url}/api/v1/research/cases", timeout=10.0)
+        cases_response.raise_for_status()
+        cases = cases_response.json()
+    except httpx.HTTPError as exc:
+        cases = []
+        st.error(f"Could not load research cases: {exc}")
+
+    with st.expander("Create a research case", expanded=not cases):
+        with st.form("create_research_case"):
+            case_question = st.text_area(
+                "Research question",
+                placeholder="What specific scientific question will this evidence collection address?",
+                height=100,
+            )
+            case_discipline = st.text_input("Discipline (optional)")
+            case_context = st.text_area("Background/context (optional)", height=70)
+            case_constraints = st.text_area(
+                "Constraints (one per line, optional)",
+                placeholder="Evidence cutoff, organism, population, analysis limitations...",
+            )
+            create_case_clicked = st.form_submit_button("Create research case")
+        if create_case_clicked:
+            case_payload = {
+                "question": case_question,
+                "discipline": case_discipline.strip() or None,
+                "context": case_context.strip() or None,
+                "constraints": [
+                    item.strip() for item in case_constraints.splitlines() if item.strip()
+                ],
+            }
+            try:
+                response = httpx.post(
+                    f"{api_url}/api/v1/research/cases",
+                    json=case_payload,
+                    timeout=20.0,
+                )
+                response.raise_for_status()
+                st.success(f"Research case created: {response.json()['research_id']}")
+                cases_response = httpx.get(
+                    f"{api_url}/api/v1/research/cases",
+                    timeout=10.0,
+                )
+                cases_response.raise_for_status()
+                cases = cases_response.json()
+            except httpx.HTTPError as exc:
+                st.error(f"Could not create research case: {exc}")
+
+    if cases:
+        case_labels = {
+            f"{case['question'][:90]} ({case['research_id'][:8]})": case["research_id"]
+            for case in cases
+        }
+        selected_case_label = st.selectbox(
+            "Active research case",
+            options=list(case_labels),
+            key="evidence_active_case",
+        )
+        research_id = case_labels[selected_case_label]
+
+        st.subheader("Register a source")
+        with st.form("register_evidence_source"):
+            source_type = st.selectbox(
+                "Source type",
+                ["journal_article", "preprint", "dataset", "protocol", "software", "other"],
+            )
+            source_title = st.text_input("Title")
+            source_authors = st.text_area("Authors (one per line, optional)", height=70)
+            source_year = st.number_input(
+                "Publication year (optional)",
+                min_value=1600,
+                max_value=2200,
+                value=2026,
+            )
+            source_doi = st.text_input("DOI (optional)")
+            source_pmid = st.text_input("PubMed ID / PMID (optional)")
+            source_url = st.text_input("URL (optional)")
+            source_journal = st.text_input("Journal or repository (optional)")
+            source_access = st.selectbox(
+                "What did you access?",
+                ["not_accessed", "metadata_only", "abstract", "full_text"],
+            )
+            source_terms = st.text_area("License or access terms (optional)", height=60)
+            register_source_clicked = st.form_submit_button("Register source")
+        if register_source_clicked:
+            source_payload = {
+                "source_type": source_type,
+                "title": source_title,
+                "authors": [
+                    item.strip() for item in source_authors.splitlines() if item.strip()
+                ],
+                "publication_year": int(source_year) if source_year else None,
+                "doi": source_doi.strip() or None,
+                "pmid": source_pmid.strip() or None,
+                "url": source_url.strip() or None,
+                "journal_or_repository": source_journal.strip() or None,
+                "access_level": source_access,
+                "license_or_terms": source_terms.strip() or None,
+            }
+            try:
+                response = httpx.post(
+                    f"{api_url}/api/v1/research/sources",
+                    json=source_payload,
+                    timeout=20.0,
+                )
+                response.raise_for_status()
+                st.success(f"Source registered: {response.json()['source_id']}")
+            except httpx.HTTPStatusError as exc:
+                st.error(
+                    f"Source registration failed (HTTP {exc.response.status_code}): "
+                    f"{exc.response.text[:1_000]}"
+                )
+            except httpx.HTTPError as exc:
+                st.error(f"Could not register source: {exc}")
+
+        try:
+            sources_response = httpx.get(f"{api_url}/api/v1/research/sources", timeout=10.0)
+            sources_response.raise_for_status()
+            sources = sources_response.json()
+        except httpx.HTTPError as exc:
+            sources = []
+            st.error(f"Could not load sources: {exc}")
+
+        st.subheader("Curate a claim from a source")
+        if not sources:
+            st.info("Register a source before adding a claim.")
+        else:
+            source_labels = {
+                f"{source['title'][:90]} ({source['source_id'][:8]})": source["source_id"]
+                for source in sources
+            }
+            with st.form("create_evidence_claim"):
+                selected_source_label = st.selectbox(
+                    "Source",
+                    options=list(source_labels),
+                )
+                claim_text = st.text_area(
+                    "Paraphrased claim",
+                    height=100,
+                    help="Write a concise paraphrase; do not paste extended text from the source.",
+                )
+                claim_type = st.selectbox(
+                    "Claim type",
+                    [
+                        "observation",
+                        "association",
+                        "mechanistic_hypothesis",
+                        "causal_claim",
+                        "negative_result",
+                        "methodological",
+                    ],
+                )
+                direction = st.selectbox(
+                    "Relationship to the research question",
+                    ["supports", "contradicts", "contextualizes", "unclear"],
+                )
+                assessment_level = st.selectbox(
+                    "Provisional assessment",
+                    ["not_assessed", "low", "moderate", "high"],
+                )
+                assessment_basis = st.text_area(
+                    "Assessment basis (required unless not assessed)",
+                    height=70,
+                )
+                study_design = st.text_input("Study design")
+                organism_or_population = st.text_input("Organism or population (optional)")
+                method_summary = st.text_area("Method summary (optional)", height=70)
+                claim_limitations = st.text_area(
+                    "Limitations (one per line, optional)",
+                    height=70,
+                )
+                source_locator = st.text_input(
+                    "Source locator",
+                    placeholder="For example: Abstract, Results, Figure 2, Table 1, page 6",
+                )
+                curation_method = st.selectbox(
+                    "Curation method",
+                    ["human_entered", "ai_assisted"],
+                )
+                create_claim_clicked = st.form_submit_button("Add evidence claim")
+            if create_claim_clicked:
+                claim_payload = {
+                    "research_id": research_id,
+                    "source_id": source_labels[selected_source_label],
+                    "claim_text": claim_text,
+                    "claim_type": claim_type,
+                    "direction": direction,
+                    "assessment_level": assessment_level,
+                    "assessment_basis": assessment_basis.strip() or None,
+                    "study_design": study_design,
+                    "organism_or_population": organism_or_population.strip() or None,
+                    "method_summary": method_summary.strip() or None,
+                    "limitations": [
+                        item.strip() for item in claim_limitations.splitlines() if item.strip()
+                    ],
+                    "source_locator": source_locator,
+                    "curation_method": curation_method,
+                }
+                try:
+                    response = httpx.post(
+                        f"{api_url}/api/v1/research/evidence",
+                        json=claim_payload,
+                        timeout=20.0,
+                    )
+                    response.raise_for_status()
+                    st.success(
+                        f"Evidence claim added as unreviewed: "
+                        f"{response.json()['evidence_id']}"
+                    )
+                except httpx.HTTPStatusError as exc:
+                    st.error(
+                        f"Evidence entry failed (HTTP {exc.response.status_code}): "
+                        f"{exc.response.text[:1_000]}"
+                    )
+                except httpx.HTTPError as exc:
+                    st.error(f"Could not add evidence claim: {exc}")
+
+        st.subheader("Evidence collected for this case")
+        try:
+            evidence_response = httpx.get(
+                f"{api_url}/api/v1/research/evidence",
+                params={"research_id": research_id, "limit": 200},
+                timeout=10.0,
+            )
+            evidence_response.raise_for_status()
+            evidence_records = evidence_response.json()
+        except httpx.HTTPError as exc:
+            evidence_records = []
+            st.error(f"Could not load evidence records: {exc}")
+
+        sources_by_id = {source["source_id"]: source for source in sources}
+        if not evidence_records:
+            st.info("No evidence claims have been added to this case yet.")
+        for record in evidence_records:
+            source = sources_by_id.get(record["source_id"], {})
+            with st.expander(
+                f"{record['review_status'].upper()} · {record['claim_text'][:100]}"
+            ):
+                st.write(record["claim_text"])
+                st.caption(
+                    f"Source: {source.get('title', record['source_id'])} · "
+                    f"Locator: {record['source_locator']}"
+                )
+                st.write(
+                    f"**Classification:** {record['claim_type']} · "
+                    f"**Direction:** {record['direction']} · "
+                    f"**Assessment:** {record['assessment_level']}"
+                )
+                if record.get("assessment_basis"):
+                    st.write(f"**Assessment basis:** {record['assessment_basis']}")
+                if record.get("study_design"):
+                    st.write(f"**Study design:** {record['study_design']}")
+                if record.get("organism_or_population"):
+                    st.write(f"**Population/model:** {record['organism_or_population']}")
+                if record.get("method_summary"):
+                    st.write(f"**Method:** {record['method_summary']}")
+                for limitation in record.get("limitations", []):
+                    st.write(f"- Limitation: {limitation}")
+                if record["review_status"] == "unreviewed":
+                    with st.form(f"review_{record['evidence_id']}"):
+                        new_status = st.selectbox(
+                            "Review decision",
+                            ["accepted", "rejected", "needs_revision"],
+                            key=f"status_{record['evidence_id']}",
+                        )
+                        review_note = st.text_area(
+                            "Review note (optional)",
+                            key=f"note_{record['evidence_id']}",
+                        )
+                        review_clicked = st.form_submit_button("Record review decision")
+                    if review_clicked:
+                        try:
+                            review_response = httpx.post(
+                                f"{api_url}/api/v1/research/evidence/"
+                                f"{record['evidence_id']}/review",
+                                json={
+                                    "status": new_status,
+                                    "note": review_note.strip() or None,
+                                },
+                                timeout=20.0,
+                            )
+                            review_response.raise_for_status()
+                            st.success("Review decision recorded. Refresh the page to see it.")
+                        except httpx.HTTPError as exc:
+                            st.error(f"Could not record review: {exc}")
+                try:
+                    history_response = httpx.get(
+                        f"{api_url}/api/v1/research/evidence/"
+                        f"{record['evidence_id']}/reviews",
+                        timeout=10.0,
+                    )
+                    history_response.raise_for_status()
+                    history = history_response.json()
+                    if history:
+                        st.markdown("**Review history**")
+                        for event in history:
+                            st.write(
+                                f"{event['previous_status']} → {event['new_status']} "
+                                f"({event['created_at']})"
+                            )
+                            if event.get("note"):
+                                st.caption(event["note"])
+                except httpx.HTTPError:
+                    st.caption("Review history could not be loaded.")
+    else:
+        st.info("Create a research case before adding source-linked evidence.")
