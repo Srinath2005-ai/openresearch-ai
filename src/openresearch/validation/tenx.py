@@ -6,6 +6,7 @@ label files. It does not construct a sparse matrix or perform biological analysi
 
 import csv
 import re
+
 from collections.abc import Iterable
 from dataclasses import dataclass
 
