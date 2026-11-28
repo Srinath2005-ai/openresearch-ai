@@ -13,8 +13,8 @@ from starlette.concurrency import run_in_threadpool
 from openresearch.agents.conversation import ResearchConversationAgent
 from openresearch.agents.research_planner import ResearchPlanner
 from openresearch.contracts.analysis import PathwayEnrichmentRequest
-from openresearch.contracts.docking import DockingRequest
 from openresearch.contracts.datasets import GeoSeriesMatrixInspection
+from openresearch.contracts.docking import DockingRequest
 from openresearch.contracts.evidence import (
     EvidenceInput,
     EvidenceRecord,
