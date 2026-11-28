@@ -1,12 +1,11 @@
 """Tests for streaming validation of 10x MEX feature-barcode bundles."""
 
 import gzip
-import io
+from io import BytesIO, StringIO
 
 import pytest
 
 from openresearch.validation.tenx import TenXFormatError, validate_10x_mex
-
 
 MATRIX = (
     "%%MatrixMarket matrix coordinate integer general\n"
@@ -16,11 +15,7 @@ MATRIX = (
     "2 1 5\n"
     "3 2 7\n"
 )
-FEATURES = (
-    "ENSG1\tOSMR\tGene Expression\n"
-    "ENSG2\tLIFR\tGene Expression\n"
-    "ENSG3\tCD3\tAntibody Capture\n"
-)
+FEATURES = "ENSG1\tOSMR\tGene Expression\nENSG2\tLIFR\tGene Expression\nENSG3\tCD3\tAntibody Capture\n"
 BARCODES = "AAAC-1\nAAAG-1\n"
 
 
@@ -31,9 +26,9 @@ def _validate(
     **kwargs: object,
 ):
     return validate_10x_mex(
-        io.StringIO(matrix),
-        io.StringIO(features),
-        io.StringIO(barcodes),
+        StringIO(matrix),
+        StringIO(features),
+        StringIO(barcodes),
         **kwargs,
     )
 
@@ -65,9 +60,9 @@ def test_accepts_gzipped_10x_components_as_text_streams() -> None:
     barcodes_bytes = gzip.compress(BARCODES.encode("utf-8"))
 
     with (
-        gzip.open(io.BytesIO(matrix_bytes), "rt", encoding="utf-8", newline="") as matrix,
-        gzip.open(io.BytesIO(features_bytes), "rt", encoding="utf-8", newline="") as features,
-        gzip.open(io.BytesIO(barcodes_bytes), "rt", encoding="utf-8", newline="") as barcodes,
+        gzip.open(BytesIO(matrix_bytes), "rt", encoding="utf-8", newline="") as matrix,
+        gzip.open(BytesIO(features_bytes), "rt", encoding="utf-8", newline="") as features,
+        gzip.open(BytesIO(barcodes_bytes), "rt", encoding="utf-8", newline="") as barcodes,
     ):
         summary = validate_10x_mex(matrix, features, barcodes)
 
@@ -198,4 +193,4 @@ def test_accepts_single_pass_iterators() -> None:
 
 def test_rejects_string_instead_of_line_iterable() -> None:
     with pytest.raises(TypeError, match="iterable of decoded text lines"):
-        validate_10x_mex(MATRIX, io.StringIO(FEATURES), io.StringIO(BARCODES))  # type: ignore[arg-type]
+        validate_10x_mex(MATRIX, StringIO(FEATURES), StringIO(BARCODES))  # type: ignore[arg-type]
