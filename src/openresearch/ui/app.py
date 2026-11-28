@@ -119,9 +119,8 @@ if plan:
 st.divider()
 st.header("Research evidence ledger")
 st.caption(
-    "Register source metadata and curate paraphrased claims for a research case. "
-    "This local prototype does not search the literature, download papers, "
-    "or extract claims automatically."
+    "Search PubMed for bibliographic metadata, save selected sources, and curate "
+    "paraphrased claims. Full text is not downloaded or indexed."
 )
 st.warning(
     "Claims start as unreviewed. An accepted status records a review action; it does not "
@@ -193,7 +192,100 @@ else:
         )
         research_id = case_labels[selected_case_label]
 
-        st.subheader("Register a source")
+        st.subheader("Search PubMed literature")
+        st.caption(
+            "Results are bibliographic metadata candidates from NCBI PubMed. "
+            "Search results are not automatically saved; use the button for each source "
+            "you want to add to this research case."
+        )
+        with st.form("pubmed_search"):
+            pubmed_query = st.text_input(
+                "PubMed query",
+                placeholder='OSMR AND (schizophrenia OR psychosis)',
+            )
+            pubmed_limit = st.slider("Maximum results", min_value=1, max_value=50, value=20)
+            search_pubmed_clicked = st.form_submit_button("Search PubMed")
+        if search_pubmed_clicked:
+            try:
+                search_response = httpx.get(
+                    f"{api_url}/api/v1/literature/pubmed/search",
+                    params={"query": pubmed_query, "limit": pubmed_limit},
+                    timeout=45.0,
+                )
+                search_response.raise_for_status()
+                st.session_state["pubmed_search_results"] = search_response.json()
+                st.session_state["pubmed_saved_ids"] = []
+            except httpx.HTTPStatusError as exc:
+                st.error(
+                    f"PubMed search failed (HTTP {exc.response.status_code}): "
+                    f"{exc.response.text[:1_000]}"
+                )
+            except httpx.HTTPError as exc:
+                st.error(f"Could not contact PubMed search service: {exc}")
+
+        pubmed_results = st.session_state.get("pubmed_search_results")
+        if pubmed_results:
+            st.write(
+                f"PubMed returned {pubmed_results['total_results']} matching records; "
+                f"showing {len(pubmed_results['results'])}."
+            )
+            for article in pubmed_results["results"]:
+                with st.container(border=True):
+                    st.markdown(f"**{article['title']}**")
+                    authors_text = ", ".join(article.get("authors", [])) or "Authors not listed"
+                    journal_text = article.get("journal") or "Journal not listed"
+                    year_text = article.get("publication_year") or "Year not listed"
+                    st.caption(
+                        f"{authors_text} · {journal_text} · {year_text} · PMID {article['pmid']}"
+                    )
+                    if article.get("doi"):
+                        st.caption(f"DOI: {article['doi']}")
+                    st.markdown(f"[View PubMed record]({article['url']})")
+                    saved_ids = st.session_state.get("pubmed_saved_ids", [])
+                    if article["pmid"] in saved_ids:
+                        st.success("Source registered in the evidence ledger.")
+                    elif st.button(
+                        f"Save source {article['pmid']}",
+                        key=f"save_pubmed_{research_id}_{article['pmid']}",
+                    ):
+                        source_payload = {
+                            "source_type": "journal_article",
+                            "title": article["title"],
+                            "authors": article.get("authors", []),
+                            "publication_year": article.get("publication_year"),
+                            "doi": article.get("doi"),
+                            "pmid": article["pmid"],
+                            "url": article["url"],
+                            "journal_or_repository": article.get("journal"),
+                            "access_level": "metadata_only",
+                            "license_or_terms": (
+                                "Bibliographic metadata retrieved from PubMed. "
+                                "Full-text availability and reuse rights have not been checked."
+                            ),
+                        }
+                        try:
+                            save_response = httpx.post(
+                                f"{api_url}/api/v1/research/sources",
+                                json=source_payload,
+                                timeout=20.0,
+                            )
+                            if save_response.status_code == 409:
+                                st.session_state["pubmed_saved_ids"] = [
+                                    *saved_ids,
+                                    article["pmid"],
+                                ]
+                                st.info("This source is already registered.")
+                            else:
+                                save_response.raise_for_status()
+                                st.session_state["pubmed_saved_ids"] = [
+                                    *saved_ids,
+                                    article["pmid"],
+                                ]
+                                st.success("Source registered. You can now add claims below.")
+                        except httpx.HTTPError as exc:
+                            st.error(f"Could not save PubMed source: {exc}")
+
+        st.subheader("Register a source manually")
         with st.form("register_evidence_source"):
             source_type = st.selectbox(
                 "Source type",
