@@ -4,6 +4,8 @@ This adapter is intentionally limited to text generation. It does not expose
 provider tool-calling, shell execution, or arbitrary function execution.
 """
 
+from __future__ import annotations
+
 import os
 from typing import TypeVar
 
