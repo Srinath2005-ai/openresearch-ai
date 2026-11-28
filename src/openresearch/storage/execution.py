@@ -357,7 +357,7 @@ class SQLiteExecutionStore:
                 """,
                 (str(run_id),),
             ).fetchone()["rejected_count"]
-            status = "awaiting_approval" if remaining else ("failed" if any_rejected else "approved")
+            status = "awaiting_approval" if remaining else ("cancelled" if any_rejected else "approved")
             connection.execute(
                 "UPDATE research_runs SET status = ?, updated_at = ? WHERE run_id = ?",
                 (status, now.isoformat(), str(run_id)),
