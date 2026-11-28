@@ -4,14 +4,14 @@
 
 OpenResearch AI is intended to help researchers turn a scientific question into an auditable research plan, retrieve and assess evidence, run approved scientific software, validate outputs, and produce reproducible reports. It is a research execution platform, not simply a chatbot.
 
-> **Project status:** Early development. The local application now supports research planning and a persistent, manually curated evidence ledger. Automated literature retrieval, scientific tool execution, docking, molecular dynamics, and production deployment are not yet available as an integrated product.
+> **Project status:** Early development. The local application now supports research planning, a persistent evidence ledger, and PubMed bibliographic metadata search. Full-text ingestion, automated claim extraction, scientific tool execution, docking, molecular dynamics, and production deployment are not yet available as an integrated product.
 
 ## Product architecture
 
 - **Research interface:** browser-based workspace for research cases, source metadata, claim-level evidence, plans, approvals, results, and reports.
 - **Backend:** FastAPI API with typed request and response models.
 - **AI layer:** provider-neutral connection to an OpenAI-compatible chat endpoint. The model proposes structured research plans; it does not execute shell commands or scientific software.
-- **Knowledge layer:** local SQLite evidence ledger for source metadata, paraphrased claims, uncertainty/assessment metadata, and review history. Automated literature search, document ingestion, and claim extraction are planned.
+- **Knowledge layer:** local SQLite evidence ledger for source metadata, paraphrased claims, uncertainty/assessment metadata, and review history. PubMed metadata search is available through NCBI E-utilities; full-text ingestion and claim extraction remain planned.
 - **Scientific execution:** planned allowlisted adapters for bioinformatics, protein structure analysis, docking, molecular dynamics, and other scientific tools.
 - **Validation and provenance:** validate record structure, retain source identifiers and claim locators, record review events, checksum artifacts, and preserve execution history as scientific execution is added.
 
@@ -19,12 +19,12 @@ OpenResearch AI is intended to help researchers turn a scientific question into 
 
 1. A researcher creates a research case with a question and scope.
 2. The AI can propose a structured plan and declare assumptions, risks, missing inputs, and suggested methods.
-3. A researcher registers bibliographic metadata with a DOI, PMID, or URL.
+3. A researcher searches PubMed or provides a DOI, PMID, or URL, then explicitly saves selected bibliographic metadata.
 4. A researcher records a paraphrased claim, its source locator, study design, direction, provisional assessment basis, and limitations.
 5. Evidence begins unreviewed. Review decisions are recorded in an append-only review history.
 6. In later releases, retrieval and approved scientific tools will be integrated with validators, provenance, and reproducible reporting.
 
-The current application implements research request intake and plan generation plus a manually curated evidence ledger. It does **not** automatically search for papers, download full text, extract claims with AI, execute scientific tools, or generate a validated scientific conclusion.
+The current application implements research request intake, plan generation, a manually curated evidence ledger, and PubMed metadata search. It does **not** automatically save search results, search all scholarly databases, download abstracts/full text, extract claims with AI, execute scientific tools, or generate a validated scientific conclusion.
 
 ## Development setup
 
@@ -49,7 +49,7 @@ In a second terminal, start the browser UI:
 
 The API health endpoint is http://127.0.0.1:8000/health; interactive API documentation is at http://127.0.0.1:8000/docs.
 
-The evidence ledger uses SQLite. By default it writes to `data/openresearch.sqlite3`; override this with `OPENRESEARCH_DATABASE_PATH`. The database is local application state and is excluded from version control. Back it up before deleting or moving it.
+The evidence ledger uses SQLite. By default it writes to `data/openresearch.sqlite3`; override this with `OPENRESEARCH_DATABASE_PATH`. The database is local application state and is excluded from version control. Back it up before deleting or moving it. PubMed search uses NCBI E-utilities and supports optional `OPENRESEARCH_NCBI_EMAIL` and `OPENRESEARCH_NCBI_API_KEY` configuration.
 
 The current application is for local development. It has no production authentication, multi-user tenancy, or remote worker isolation yet. Do not expose it to the public internet or submit sensitive data.
 
@@ -73,7 +73,7 @@ The first benchmark investigates evidence related to OSMR biology in schizophren
 
 ## Evidence-ledger semantics and limitations
 
-- Source registration stores metadata only; it does not verify DOI/PMID records or retrieve source content.
+- PubMed search returns bibliographic metadata candidates; a researcher must explicitly save each source. Metadata-only search does not verify full-text availability or reuse rights.
 - Claims must be paraphrased and include a source locator such as an abstract, section, figure, table, or page.
 - Assessment levels are provisional curator judgments, not calibrated evidence grades.
 - An accepted review status records that a review action was submitted; it does not establish source accuracy or scientific validity.
