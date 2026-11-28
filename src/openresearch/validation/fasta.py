@@ -4,9 +4,9 @@ This module validates sequence alphabets and record structure. It deliberately d
 not perform biological interpretation or silently repair malformed records.
 """
 
+import hashlib
 from dataclasses import dataclass
 from enum import StrEnum
-import hashlib
 
 
 class SequenceType(StrEnum):
