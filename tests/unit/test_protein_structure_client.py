@@ -78,7 +78,7 @@ def test_alphafold_download_saves_checksum_and_rejects_missing_format(tmp_path) 
     prediction = StructurePrediction(
         accession="Q12345",
         model_id="AF-Q12345-F1",
-        cif_url="https://files.example.test/model.cif",
+        mmcif_url="https://files.example.test/model.cif",
     )
     result = run(
         client.download_prediction(
