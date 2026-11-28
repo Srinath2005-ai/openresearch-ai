@@ -68,6 +68,7 @@ class ArtifactWorkspace:
         *,
         max_bytes: int,
         preferred_name: str | None = None,
+        step_id: UUID | None = None,
     ) -> tuple[Path, str, int]:
         """Write an upload using a sanitized name, bounded size, and SHA-256 checksum."""
         if not content:
@@ -81,7 +82,11 @@ class ArtifactWorkspace:
         safe_name = preferred_name or f"{safe_stem}_{uuid4().hex[:8]}{suffix}"
         if Path(safe_name).name != safe_name or safe_name in {".", ".."}:
             raise ValueError("Invalid upload filename")
-        directory = self.inputs_directory(run_id)
+        directory = (
+            self.step_inputs_directory(run_id, step_id)
+            if step_id is not None
+            else self.inputs_directory(run_id)
+        )
         path = (directory / safe_name).resolve()
         if path.parent != directory.resolve():
             raise ArtifactStorageError("Upload path escaped the research workspace")
