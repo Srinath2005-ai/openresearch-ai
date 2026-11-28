@@ -260,9 +260,7 @@ class SQLiteExecutionStore:
                 detail={
                     "research_id": str(run_input.research_id),
                     "step_count": len(steps),
-                    "approval_required": sum(
-                        step.approval_status == "pending" for step in steps
-                    ),
+                    "approval_required": sum(step.approval_status == "pending" for step in steps),
                 },
             )
             self._insert_event(connection, event)
@@ -276,9 +274,11 @@ class SQLiteExecutionStore:
             ) VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                str(event.event_id), str(event.run_id),
+                str(event.event_id),
+                str(event.run_id),
                 str(event.step_id) if event.step_id else None,
-                event.event_type, event.actor,
+                event.event_type,
+                event.actor,
                 json.dumps(event.detail, ensure_ascii=False),
                 event.created_at.isoformat(),
             ),
@@ -427,10 +427,15 @@ class SQLiteExecutionStore:
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    str(artifact.artifact_id), str(artifact.run_id),
+                    str(artifact.artifact_id),
+                    str(artifact.run_id),
                     str(artifact.step_id) if artifact.step_id else None,
-                    artifact.kind, artifact.name, artifact.relative_path, artifact.media_type,
-                    artifact.size_bytes, artifact.sha256,
+                    artifact.kind,
+                    artifact.name,
+                    artifact.relative_path,
+                    artifact.media_type,
+                    artifact.size_bytes,
+                    artifact.sha256,
                     json.dumps(artifact.provenance, ensure_ascii=False),
                     artifact.created_at.isoformat(),
                 ),
