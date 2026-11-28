@@ -418,11 +418,7 @@ with tabs[1]:
                 "question": plan_question,
                 "discipline": case.get("discipline"),
                 "context": plan_context.strip() or None,
-                "constraints": [
-                    value.strip()
-                    for value in plan_constraints.splitlines()
-                    if value.strip()
-                ],
+                "constraints": [value.strip() for value in plan_constraints.splitlines() if value.strip()],
             }
             plan_response = api_json(
                 "POST",
@@ -694,12 +690,10 @@ with tabs[2]:
                                     f"Downloaded and checksummed {result['dataset']['filename']}"
                                 )
                                 st.json(result["artifact"])
-                                st.session_state[f"{task_key}_dataset_artifact_id"] = (
-                                    result["artifact"]["artifact_id"]
-                                )
-                    dataset_artifact_id = st.session_state.get(
-                        f"{task_key}_dataset_artifact_id"
-                    )
+                                st.session_state[f"{task_key}_dataset_artifact_id"] = result[
+                                    "artifact"
+                                ]["artifact_id"]
+                    dataset_artifact_id = st.session_state.get(f"{task_key}_dataset_artifact_id")
                     if dataset_artifact_id and st.button(
                         "Inspect downloaded Series Matrix",
                         key=f"inspect_{task_key}",
@@ -857,11 +851,7 @@ with tabs[3]:
                         "POST",
                         f"/api/v1/research/runs/{pathway_run_id}/steps/{pathway_step_id}/analysis/pathways",
                         json={
-                            "genes": [
-                                value.strip()
-                                for value in genes_text.splitlines()
-                                if value.strip()
-                            ],
+                            "genes": [value.strip() for value in genes_text.splitlines() if value.strip()],
                             "gene_set_library": library,
                             "external_service_approved": external_approval,
                         },
@@ -1125,11 +1115,7 @@ with tabs[5]:
                         "direction": direction,
                         "study_design": study_design,
                         "source_locator": source_locator,
-                        "limitations": [
-                            value.strip()
-                            for value in limitations.splitlines()
-                            if value.strip()
-                        ],
+                        "limitations": [value.strip() for value in limitations.splitlines() if value.strip()],
                     },
                 )
                 if isinstance(created, dict):
