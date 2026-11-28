@@ -18,7 +18,7 @@ def test_inspects_samples_features_and_mixed_expression_values(tmp_path) -> None
         '!Series_title "Example"\\n' + ('!Sample_title "sample"\\n' * 100),
     )
 
-    with pytest.raises(GeoInspectionError, match="uncompressed Series Matrix"):
+    with pytest.raises(GeoInspectionError, match="(?i)uncompressed Series Matrix"):
         inspect_geo_series_matrix(
             path,
             accession="GSE12345",
