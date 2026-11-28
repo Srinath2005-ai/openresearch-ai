@@ -66,6 +66,8 @@ def test_health_reports_model_and_execution_readiness() -> None:
         "evidence_ledger_enabled": True,
         "pubmed_search_enabled": True,
         "voice_configured": False,
+        "execution_workflows_available": True,
+        "execution_requires_human_approval": True,
         "scientific_execution_enabled": False,
     }
 
