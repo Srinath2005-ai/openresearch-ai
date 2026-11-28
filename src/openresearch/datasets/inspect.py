@@ -54,8 +54,14 @@ def inspect_geo_series_matrix(
     warnings: list[str] = []
 
     try:
-        with gzip.open(source, "rt", encoding="utf-8-sig", errors="replace", newline="") as handle:
-            for line_number, line in enumerate(handle, start=1):
+        with gzip.open(
+            source,
+            "rt",
+            encoding="utf-8-sig",
+            errors="replace",
+            newline="",
+        ) as handle:
+            for _line_number, line in enumerate(handle, start=1):
                 uncompressed_bytes += len(line.encode("utf-8", errors="replace"))
                 if uncompressed_bytes > max_uncompressed_bytes:
                     raise GeoInspectionError(
