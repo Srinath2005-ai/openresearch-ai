@@ -89,9 +89,7 @@ def _allowed_symbols(
         return allowed
 
     if allow_noncanonical_protein:
-        raise ValueError(
-            "allow_noncanonical_protein is only valid for protein sequences."
-        )
+        raise ValueError("allow_noncanonical_protein is only valid for protein sequences.")
 
     allowed = _CANONICAL_DNA if sequence_type is SequenceType.DNA else _CANONICAL_RNA
     if allow_ambiguous:
