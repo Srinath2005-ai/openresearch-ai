@@ -68,9 +68,7 @@ def test_geo_download_is_bounded_and_checksummed(tmp_path) -> None:
 
 def test_geo_download_rejects_invalid_accession_and_oversize(tmp_path) -> None:
     client = GeoClient(
-        transport=httpx.MockTransport(
-            lambda request: httpx.Response(200, content=b"x" * 100)
-        ),
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, content=b"x" * 100)),
         max_download_bytes=10,
     )
     with pytest.raises(ValueError):
