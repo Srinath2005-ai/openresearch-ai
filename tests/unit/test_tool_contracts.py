@@ -5,6 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from openresearch.contracts.scientific import (
+    ArtifactProvenance,
     ArtifactRef,
     ToolError,
     ToolRequest,
@@ -36,14 +37,34 @@ def test_tool_request_rejects_non_semver_tool_version() -> None:
         )
 
 
-def test_artifact_ref_validates_checksum_and_uri() -> None:
+def test_tool_request_inputs_are_json_compatible() -> None:
+    with pytest.raises(ValidationError):
+        ToolRequest(
+            project_id="project-1",
+            run_id="run-1",
+            tool_id="protein.sequence.composition",
+            tool_version="0.1.0",
+            inputs={"sequence": float("nan")},
+        )
+
+
+def test_artifact_ref_validates_checksum_uri_and_provenance() -> None:
+    provenance = ArtifactProvenance(
+        source_name="Example dataset",
+        source_uri="https://example.org/dataset",
+        source_version="release-1",
+        license="CC-BY-4.0",
+        retrieved_at=datetime.now(timezone.utc),
+    )
     artifact = ArtifactRef(
         artifact_id="artifact-1",
         uri="artifact://project-1/protein.pdb",
         sha256="a" * 64,
         created_at=datetime.now(timezone.utc),
+        provenance=provenance,
     )
     assert artifact.sha256 == "a" * 64
+    assert artifact.provenance.source_name == "Example dataset"
 
     with pytest.raises(ValidationError):
         ArtifactRef(
@@ -52,6 +73,11 @@ def test_artifact_ref_validates_checksum_and_uri() -> None:
             sha256="not-a-checksum",
             created_at=datetime.now(timezone.utc),
         )
+
+
+def test_artifact_producer_id_requires_version() -> None:
+    with pytest.raises(ValidationError):
+        ArtifactProvenance(producer_tool_id="protein.sequence.composition")
 
 
 def test_success_result_requires_schema_validated_output() -> None:
