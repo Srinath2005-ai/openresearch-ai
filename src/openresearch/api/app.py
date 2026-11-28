@@ -547,9 +547,7 @@ def create_app(
                 detail="AlphaFold download or artifact registration failed",
             ) from exc
 
-    @app.post(
-        "/api/v1/research/runs/{run_id}/steps/{step_id}/analysis/differential-expression"
-    )
+    @app.post("/api/v1/research/runs/{run_id}/steps/{step_id}/analysis/differential-expression")
     async def execute_differential_expression(
         run_id: UUID,
         step_id: UUID,
@@ -686,9 +684,7 @@ def create_app(
                 detail="Differential expression or artifact registration failed",
             ) from exc
 
-    @app.post(
-        "/api/v1/research/runs/{run_id}/steps/{step_id}/analysis/pathways"
-    )
+    @app.post("/api/v1/research/runs/{run_id}/steps/{step_id}/analysis/pathways")
     async def execute_pathway_enrichment(
         run_id: UUID,
         step_id: UUID,
@@ -778,9 +774,7 @@ def create_app(
             app.state.execution_store.fail_step(run_id, step_id, str(exc))
             raise HTTPException(status_code=502, detail="Pathway enrichment failed") from exc
 
-    @app.post(
-        "/api/v1/research/runs/{run_id}/steps/{step_id}/docking/vina"
-    )
+    @app.post("/api/v1/research/runs/{run_id}/steps/{step_id}/docking/vina")
     async def execute_vina_docking(
         run_id: UUID,
         step_id: UUID,
