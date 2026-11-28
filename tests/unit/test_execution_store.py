@@ -100,6 +100,61 @@ def test_run_persists_plan_steps_and_approval_history(tmp_path) -> None:
     assert reopened.steps[0].output_manifest["candidate_count"] == 12
 
 
+def test_approval_is_bound_to_the_specific_execution_operation(tmp_path) -> None:
+    store = SQLiteExecutionStore(tmp_path / "execution.sqlite3")
+    run_input = make_run_input()
+    executable_step = run_input.plan.steps[0].model_copy(
+        update={"execution_operation": "geo_series_matrix_download"}
+    )
+    plan = run_input.plan.model_copy(update={"steps": [executable_step]})
+    run = store.create_run(run_input.model_copy(update={"plan": plan}))
+    step = run.steps[0]
+
+    assert step.execution_operation == "geo_series_matrix_download"
+    approved = store.decide_approval(
+        run.run_id,
+        step.step_id,
+        ApprovalRequest(
+            decision="approve",
+            rationale="Approve only the reviewed GEO Series Matrix retrieval operation.",
+        ),
+    )
+    assert approved.steps[0].approval_status == "approved"
+
+    try:
+        store.start_step(
+            run.run_id,
+            step.step_id,
+            expected_operation="vina_docking",
+        )
+    except WorkflowConflictError as exc:
+        assert "different scientific operation" in str(exc)
+    else:
+        raise AssertionError("An approval must not authorize a different operation")
+
+    started = store.start_step(
+        run.run_id,
+        step.step_id,
+        expected_operation="geo_series_matrix_download",
+    )
+    assert started.steps[0].status == "running"
+
+
+def test_executable_plan_step_cannot_omit_human_approval_reason() -> None:
+    from pydantic import ValidationError
+
+    from openresearch.contracts.research import ResearchPlanStep
+
+    with pytest.raises(ValidationError):
+        ResearchPlanStep(
+            title="Download a public GEO dataset",
+            objective="Retrieve a specified public GEO Series Matrix.",
+            method="Download the selected accession into the private workspace.",
+            execution_operation="geo_series_matrix_download",
+            approval_required=True,
+        )
+
+
 def test_pending_approval_prevents_execution_and_rejection_cancels_run(tmp_path) -> None:
     store = SQLiteExecutionStore(tmp_path / "execution.sqlite3")
     run = store.create_run(make_run_input())
