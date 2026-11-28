@@ -308,12 +308,13 @@ def create_app(
                         "Saved evidence records (claim paraphrases; not independently "
                         "verified facts):"
                     )
+                    constraints_summary = ", ".join(case.constraints) or "none supplied"
                     context_lines = [
                         "Current research case (persisted application state):",
                         f"Research question: {case.question}",
                         f"Discipline: {case.discipline or 'not specified'}",
                         f"Context: {case.context or 'not supplied'}",
-                        f"Constraints: {', '.join(case.constraints) or 'none supplied'}",
+                        f"Constraints: {constraints_summary}",
                         "",
                         evidence_header,
                     ]
