@@ -35,4 +35,6 @@ The executor validates `data` against the registered output schema and propagate
 ## Important limitations
 The current executor runs tools **in the application process**. It does not provide process isolation, network policy, filesystem isolation, resource quotas, cancellation, or enforced timeouts. Do not register AutoDock Vina, GROMACS, AlphaFold inference, arbitrary scripts, or untrusted plugins in this executor. Those require a separately designed isolated runner and policy layer.
 
+Approval decisions are assumed to come from a trusted, authenticated host service. The executor does not authenticate approvers, persist approvals, consume approvals exactly once, or enforce idempotency across retries/process restarts. The host service must implement those properties before allowing side-effecting tools.
+
 Pydantic output validation establishes schema conformance only. Scientific/domain validation is a separate step and is not implemented by the executor.
