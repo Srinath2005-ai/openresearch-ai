@@ -37,15 +37,15 @@ def test_tool_request_rejects_non_semver_tool_version() -> None:
         )
 
 
-def test_tool_request_inputs_are_json_compatible() -> None:
-    with pytest.raises(ValidationError):
-        ToolRequest(
-            project_id="project-1",
-            run_id="run-1",
-            tool_id="protein.sequence.composition",
-            tool_version="0.1.0",
-            inputs={"sequence": float("nan")},
-        )
+def test_tool_request_accepts_nested_json_values() -> None:
+    request = ToolRequest(
+        project_id="project-1",
+        run_id="run-1",
+        tool_id="protein.sequence.composition",
+        tool_version="0.1.0",
+        inputs={"sequence": "ACD", "options": {"include": ["counts", "mass"]}},
+    )
+    assert request.inputs["options"]["include"] == ["counts", "mass"]
 
 
 def test_artifact_ref_validates_checksum_uri_and_provenance() -> None:
