@@ -224,7 +224,6 @@ def test_rejects_invalid_metadata_options() -> None:
         )
 
 
-
 def test_expression_stream_consumes_a_single_pass_iterator() -> None:
     lines = iter(
         [
