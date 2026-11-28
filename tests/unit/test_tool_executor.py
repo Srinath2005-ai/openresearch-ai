@@ -1,6 +1,8 @@
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from openresearch.contracts.base import StrictContract
+from openresearch.contracts.digests import canonical_json_sha256
 from openresearch.contracts.scientific import (
     ApprovalDecision,
     ApprovalState,
@@ -73,6 +75,16 @@ def make_executor(tool: ExampleTool) -> ToolExecutor:
     return ToolExecutor(registry)
 
 
+def make_approval(request: ToolRequest, **overrides) -> ApprovalDecision:
+    return ApprovalDecision(
+        request_id=request.request_id,
+        request_sha256=canonical_json_sha256(request),
+        state=ApprovalState.APPROVED,
+        decided_by="researcher-1",
+        **overrides,
+    )
+
+
 def test_executor_returns_typed_success_and_provenance_record() -> None:
     request = make_request()
     result, record = make_executor(ExampleTool()).execute(request)
@@ -82,8 +94,10 @@ def test_executor_returns_typed_success_and_provenance_record() -> None:
     assert result.output_schema_validated is True
     assert result.request_id == request.request_id
     assert record.request_id == request.request_id
-    assert record.input_sha256 is not None
+    assert record.input_sha256 == canonical_json_sha256(request.inputs)
+    assert record.request_sha256 == canonical_json_sha256(request)
     assert len(record.input_sha256) == 64
+    assert record.input_artifact_ids == []
 
 
 def test_executor_rejects_strict_input_type_mismatch() -> None:
@@ -96,10 +110,9 @@ def test_executor_rejects_strict_input_type_mismatch() -> None:
     assert record.error_codes == ["INVALID_TOOL_INPUT"]
 
 
-def test_executor_enforces_approval_for_protected_tool() -> None:
-    tool = ExampleTool(requires_approval=True)
+def test_executor_enforces_request_bound_approval() -> None:
     request = make_request()
-    executor = make_executor(tool)
+    executor = make_executor(ExampleTool(requires_approval=True))
 
     denied, _ = executor.execute(request)
     assert denied.status == ToolStatus.DENIED
@@ -107,20 +120,48 @@ def test_executor_enforces_approval_for_protected_tool() -> None:
 
     wrong_request_approval = ApprovalDecision(
         request_id=uuid4(),
+        request_sha256="0" * 64,
         state=ApprovalState.APPROVED,
         decided_by="researcher-1",
     )
     denied_mismatch, _ = executor.execute(request, wrong_request_approval)
     assert denied_mismatch.status == ToolStatus.DENIED
+    assert denied_mismatch.errors[0].code == "APPROVAL_REQUEST_MISMATCH"
 
-    approval = ApprovalDecision(
-        request_id=request.request_id,
-        state=ApprovalState.APPROVED,
-        decided_by="researcher-1",
-    )
+    approval = make_approval(request)
     succeeded, record = executor.execute(request, approval)
     assert succeeded.status == ToolStatus.SUCCEEDED
     assert record.approval_id == approval.approval_id
+
+
+def test_approval_cannot_be_replayed_for_modified_payload() -> None:
+    request = make_request()
+    approval = make_approval(request)
+    modified_request = request.model_copy(update={"inputs": {"value": 100}})
+
+    result, _ = make_executor(ExampleTool(requires_approval=True)).execute(
+        modified_request, approval
+    )
+
+    assert result.status == ToolStatus.DENIED
+    assert result.errors[0].code == "APPROVAL_REQUEST_MISMATCH"
+
+
+def test_executor_rejects_expired_approval() -> None:
+    request = make_request()
+    now = datetime.now(timezone.utc)
+    approval = make_approval(
+        request,
+        created_at=now - timedelta(hours=2),
+        expires_at=now - timedelta(hours=1),
+    )
+
+    result, _ = make_executor(ExampleTool(requires_approval=True)).execute(
+        request, approval
+    )
+
+    assert result.status == ToolStatus.DENIED
+    assert result.errors[0].code == "APPROVAL_EXPIRED"
 
 
 def test_executor_rejects_invalid_tool_output() -> None:
