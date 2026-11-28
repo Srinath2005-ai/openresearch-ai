@@ -424,11 +424,16 @@ with tabs[1]:
                 type="primary",
             )
         if generate_plan_clicked:
+            plan_constraint_values = [
+                value.strip()
+                for value in plan_constraints.splitlines()
+                if value.strip()
+            ]
             payload = {
                 "question": plan_question,
                 "discipline": case.get("discipline"),
                 "context": plan_context.strip() or None,
-                "constraints": [value.strip() for value in plan_constraints.splitlines() if value.strip()],
+                "constraints": plan_constraint_values,
             }
             plan_response = api_json(
                 "POST",
@@ -857,11 +862,20 @@ with tabs[3]:
                     )
                     execute_pathway = st.form_submit_button("Run pathway enrichment")
                 if execute_pathway:
+                    pathway_endpoint = (
+                        f"/api/v1/research/runs/{pathway_run_id}/steps/"
+                        f"{pathway_step_id}/analysis/pathways"
+                    )
+                    gene_identifiers = [
+                        value.strip()
+                        for value in genes_text.splitlines()
+                        if value.strip()
+                    ]
                     result = api_json(
                         "POST",
-                        f"/api/v1/research/runs/{pathway_run_id}/steps/{pathway_step_id}/analysis/pathways",
+                        pathway_endpoint,
                         json={
-                            "genes": [value.strip() for value in genes_text.splitlines() if value.strip()],
+                            "genes": gene_identifiers,
                             "gene_set_library": library,
                             "external_service_approved": external_approval,
                         },
@@ -1114,6 +1128,11 @@ with tabs[5]:
                 limitations = st.text_area("Limitations (one per line)")
                 add_claim = st.form_submit_button("Add unreviewed evidence claim")
             if add_claim:
+                claim_limitations = [
+                    value.strip()
+                    for value in limitations.splitlines()
+                    if value.strip()
+                ]
                 created = api_json(
                     "POST",
                     "/api/v1/research/evidence",
@@ -1125,7 +1144,7 @@ with tabs[5]:
                         "direction": direction,
                         "study_design": study_design,
                         "source_locator": source_locator,
-                        "limitations": [value.strip() for value in limitations.splitlines() if value.strip()],
+                        "limitations": claim_limitations,
                     },
                 )
                 if isinstance(created, dict):
