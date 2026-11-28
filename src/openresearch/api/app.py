@@ -22,10 +22,14 @@ class HealthResponse(BaseModel):
     scientific_execution_enabled: bool
 
 
-def create_app(planner: ResearchPlanner | None = None) -> FastAPI:
-    """Create an application, allowing an injected planner for tests."""
+def create_app(
+    planner: ResearchPlanner | None = None,
+    *,
+    load_from_environment: bool = True,
+) -> FastAPI:
+    """Create an application, allowing an injected or deliberately absent planner."""
     configured_planner = planner
-    if configured_planner is None:
+    if configured_planner is None and load_from_environment:
         try:
             model = OpenAICompatibleChatModel.from_env()
         except ModelConfigurationError:
