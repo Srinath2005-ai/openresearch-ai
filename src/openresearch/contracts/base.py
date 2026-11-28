@@ -1,6 +1,6 @@
 """Base types and shared validation for versioned API contracts."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
@@ -23,7 +23,7 @@ class StrictContract(BaseModel):
 
 def utc_now() -> datetime:
     """Return an aware UTC timestamp."""
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class TimestampedContract(StrictContract):
