@@ -6,7 +6,7 @@ does not infer normalization, study design, gene identity, or biological validit
 
 import csv
 import io
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
@@ -94,11 +94,19 @@ def _validate_delimiter(delimiter: str) -> None:
         raise ValueError("delimiter cannot be a newline character.")
 
 
-def _reader(text: str, delimiter: str) -> csv.reader:
-    if not isinstance(text, str):
-        raise TypeError("Tabular input must be decoded text.")
+def _reader(lines: Iterable[str], delimiter: str) -> csv.reader:
+    if isinstance(lines, (str, bytes)) or not isinstance(lines, Iterable):
+        raise TypeError("Tabular input must be an iterable of decoded text lines.")
     _validate_delimiter(delimiter)
-    return csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True)
+    return csv.reader(lines, delimiter=delimiter, strict=True)
+
+
+def _normalize_string_sequence(values: Sequence[str], name: str) -> tuple[str, ...]:
+    if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
+        raise TypeError(f"{name} must be a sequence of strings.")
+    if any(not isinstance(value, str) for value in values):
+        raise TypeError(f"{name} must contain only strings.")
+    return tuple(value.strip() for value in values)
 
 
 def _nonempty_unique_header(
@@ -107,6 +115,8 @@ def _nonempty_unique_header(
     line_number: int,
 ) -> tuple[str, ...]:
     normalized = tuple(value.strip() for value in header)
+    if normalized:
+        normalized = (normalized[0].removeprefix("\ufeff"), *normalized[1:])
     if not normalized or any(not value for value in normalized):
         raise OmicsFormatError(
             "Header contains an empty column name.",
@@ -120,8 +130,8 @@ def _nonempty_unique_header(
     return normalized
 
 
-def validate_expression_matrix(
-    text: str,
+def validate_expression_matrix_stream(
+    lines: Iterable[str],
     *,
     value_kind: ExpressionValueKind | str,
     feature_id_column: str = "gene_id",
@@ -135,7 +145,7 @@ def validate_expression_matrix(
     validator never guesses the scale from numeric values.
 
     Args:
-        text: Decoded delimited text. TSV is the default.
+        lines: Iterable of decoded text lines. TSV is the default.
         value_kind: Declared numeric constraints: integer_counts,
             nonnegative_abundance, or continuous.
         feature_id_column: Expected name of the first column.
@@ -153,8 +163,8 @@ def validate_expression_matrix(
         ValueError: If options or value_kind are invalid.
 
     Notes:
-        Input text is held in memory, but numeric values are validated one row at a
-        time. The function does not build or return a dense matrix.
+        Rows are consumed incrementally and the function does not build or return
+        a dense matrix. The caller controls the lifetime of the input stream.
     """
     if not isinstance(feature_id_column, str) or not feature_id_column.strip():
         raise ValueError("feature_id_column must be a non-empty string.")
@@ -169,7 +179,7 @@ def validate_expression_matrix(
         choices = ", ".join(item.value for item in ExpressionValueKind)
         raise ValueError(f"Unsupported value_kind; expected one of: {choices}.") from exc
 
-    reader = _reader(text, delimiter)
+    reader = _reader(lines, delimiter)
     try:
         header = next(reader)
     except StopIteration as exc:
@@ -315,8 +325,31 @@ def validate_expression_matrix(
     )
 
 
-def validate_sample_metadata(
+def validate_expression_matrix(
     text: str,
+    *,
+    value_kind: ExpressionValueKind | str,
+    feature_id_column: str = "gene_id",
+    delimiter: str = "\t",
+    max_cells: int = 5_000_000,
+) -> ExpressionMatrixSummary:
+    """Validate a complete decoded text string using the streaming implementation.
+
+    Prefer :func:`validate_expression_matrix_stream` for files or large inputs.
+    """
+    if not isinstance(text, str):
+        raise TypeError("Tabular input must be decoded text.")
+    return validate_expression_matrix_stream(
+        io.StringIO(text, newline=""),
+        value_kind=value_kind,
+        feature_id_column=feature_id_column,
+        delimiter=delimiter,
+        max_cells=max_cells,
+    )
+
+
+def validate_sample_metadata_stream(
+    lines: Iterable[str],
     expected_sample_ids: Sequence[str],
     *,
     sample_id_column: str = "sample_id",
@@ -332,11 +365,7 @@ def validate_sample_metadata(
     Required columns must exist and contain a non-empty value for every sample.
     Other metadata columns may contain missing values.
     """
-    if isinstance(expected_sample_ids, (str, bytes)) or not isinstance(
-        expected_sample_ids, Sequence
-    ):
-        raise TypeError("expected_sample_ids must be a sequence of sample ID strings.")
-    expected = tuple(sample_id.strip() for sample_id in expected_sample_ids)
+    expected = _normalize_string_sequence(expected_sample_ids, "expected_sample_ids")
     if not expected or any(not sample_id for sample_id in expected):
         raise ValueError("expected_sample_ids must contain non-empty sample IDs.")
     if len(set(expected)) != len(expected):
@@ -346,15 +375,13 @@ def validate_sample_metadata(
         raise ValueError("sample_id_column must be a non-empty string.")
     sample_id_column = sample_id_column.strip()
 
-    if isinstance(required_columns, (str, bytes)) or not isinstance(required_columns, Sequence):
-        raise TypeError("required_columns must be a sequence of column names.")
-    required = tuple(column.strip() for column in required_columns)
+    required = _normalize_string_sequence(required_columns, "required_columns")
     if any(not column for column in required):
         raise ValueError("required_columns cannot contain empty names.")
     if len(set(required)) != len(required):
         raise ValueError("required_columns contains duplicate names.")
 
-    reader = _reader(text, delimiter)
+    reader = _reader(lines, delimiter)
     try:
         header = next(reader)
     except StopIteration as exc:
@@ -446,3 +473,27 @@ def validate_sample_metadata(
         sample_ids=tuple(sample_ids),
         columns=columns,
     )
+
+
+def validate_sample_metadata(
+    text: str,
+    expected_sample_ids: Sequence[str],
+    *,
+    sample_id_column: str = "sample_id",
+    required_columns: Sequence[str] = (),
+    delimiter: str = "\t",
+) -> SampleMetadataSummary:
+    """Validate complete decoded metadata text using the streaming implementation.
+
+    Prefer :func:`validate_sample_metadata_stream` for files or large inputs.
+    """
+    if not isinstance(text, str):
+        raise TypeError("Tabular input must be decoded text.")
+    return validate_sample_metadata_stream(
+        io.StringIO(text, newline=""),
+        expected_sample_ids,
+        sample_id_column=sample_id_column,
+        required_columns=required_columns,
+        delimiter=delimiter,
+    )
+
