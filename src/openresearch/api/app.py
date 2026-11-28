@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
 
 from openresearch.agents.research_planner import ResearchPlanner
+from openresearch.contracts.literature import PubMedSearchResponse
 from openresearch.contracts.evidence import (
     EvidenceInput,
     EvidenceRecord,
@@ -25,6 +26,7 @@ from openresearch.llm.openai_compatible import (
     ModelGatewayError,
     OpenAICompatibleChatModel,
 )
+from openresearch.literature.pubmed import PubMedClient, PubMedError
 from openresearch.storage.evidence import (
     DuplicateSourceError,
     EvidenceNotFoundError,
@@ -42,6 +44,7 @@ class HealthResponse(BaseModel):
     status: str
     llm_configured: bool
     evidence_ledger_enabled: bool
+    pubmed_search_enabled: bool
     scientific_execution_enabled: bool
 
 
@@ -49,6 +52,7 @@ def create_app(
     planner: ResearchPlanner | None = None,
     *,
     evidence_store: SQLiteEvidenceStore | None = None,
+    pubmed_client: PubMedClient | None = None,
     database_path: str | Path | None = None,
     load_from_environment: bool = True,
 ) -> FastAPI:
@@ -80,6 +84,7 @@ def create_app(
     )
     app.state.planner = configured_planner
     app.state.evidence_store = configured_store
+    app.state.pubmed_client = pubmed_client or PubMedClient.from_env()
 
     @app.get("/health", response_model=HealthResponse)
     async def health() -> HealthResponse:
@@ -88,6 +93,7 @@ def create_app(
             status="ok",
             llm_configured=app.state.planner is not None,
             evidence_ledger_enabled=True,
+            pubmed_search_enabled=True,
             scientific_execution_enabled=False,
         )
 
@@ -106,6 +112,20 @@ def create_app(
         try:
             return await active_planner.create_plan(request)
         except ModelGatewayError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    @app.get(
+        "/api/v1/literature/pubmed/search",
+        response_model=PubMedSearchResponse,
+    )
+    async def search_pubmed(
+        query: str = Query(min_length=3, max_length=500),
+        limit: int = Query(default=20, ge=1, le=50),
+    ) -> PubMedSearchResponse:
+        """Search PubMed metadata; results are candidates and are not saved automatically."""
+        try:
+            return await app.state.pubmed_client.search(query, max_results=limit)
+        except PubMedError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     @app.post(
