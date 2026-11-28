@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://openresearch-ai.invalid/schemas/osmr-source-manifest-1.0.0.json",
+  "$id": "urn:openresearch-ai:schema:osmr-source-manifest:1.0.0",
   "title": "OpenResearch AI OSMR benchmark source manifest",
   "type": "object",
   "additionalProperties": false,
