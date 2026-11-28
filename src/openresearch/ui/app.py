@@ -688,6 +688,34 @@ with tabs[2]:
                                     f"Downloaded and checksummed {result['dataset']['filename']}"
                                 )
                                 st.json(result["artifact"])
+                                st.session_state[f"{task_key}_dataset_artifact_id"] = (
+                                    result["artifact"]["artifact_id"]
+                                )
+                    dataset_artifact_id = st.session_state.get(
+                        f"{task_key}_dataset_artifact_id"
+                    )
+                    if dataset_artifact_id and st.button(
+                        "Inspect downloaded Series Matrix",
+                        key=f"inspect_{task_key}",
+                    ):
+                        inspection_result = api_json(
+                            "POST",
+                            f"/api/v1/research/runs/{task_run_id}/artifacts/"
+                            f"{dataset_artifact_id}/inspect-geo-series-matrix",
+                        )
+                        if isinstance(inspection_result, dict):
+                            st.session_state[f"{task_key}_inspection"] = inspection_result
+                    inspection_result = st.session_state.get(f"{task_key}_inspection")
+                    if inspection_result:
+                        inspection = inspection_result["inspection"]
+                        st.markdown("**Dataset inspection**")
+                        st.json(inspection)
+                        st.warning(inspection["raw_count_status"])
+                        show_artifact_download(
+                            task_run_id,
+                            inspection_result["inspection_artifact"],
+                            "Download inspection report",
+                        )
 
 with tabs[3]:
     st.subheader("Transcriptomic analysis")
