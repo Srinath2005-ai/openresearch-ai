@@ -37,8 +37,13 @@ class ResearchPlanner:
             ensure_ascii=False,
             sort_keys=True,
         )
+        schema_prompt = (
+            _SYSTEM_PROMPT
+            + "\nRequired JSON schema (follow this structure exactly):\n"
+            + json.dumps(ResearchPlan.model_json_schema(), ensure_ascii=False, sort_keys=True)
+        )
         return await self._model.complete_json(
-            system_prompt=_SYSTEM_PROMPT,
+            system_prompt=schema_prompt,
             user_prompt=user_prompt,
             response_model=ResearchPlan,
         )
