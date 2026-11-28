@@ -162,3 +162,65 @@ def test_pathway_endpoint_requires_external_data_transfer_approval(tmp_path) -> 
         },
     )
     assert response.status_code == 403
+
+
+def test_approval_cannot_be_reused_for_a_different_execution_endpoint(tmp_path) -> None:
+    app = create_app(load_from_environment=False, database_path=tmp_path / "app.sqlite3")
+    case_response = request_api(
+        app,
+        "POST",
+        "/api/v1/research/cases",
+        {
+            "question": "Investigate evidence for OSMR involvement in schizophrenia.",
+            "discipline": "neuroscience",
+        },
+    )
+    research_id = case_response.json()["research_id"]
+    run_response = request_api(
+        app,
+        "POST",
+        "/api/v1/research/runs",
+        {
+            "research_id": research_id,
+            "title": "Approved differential-expression operation",
+            "request": {
+                "question": "Investigate evidence for OSMR involvement in schizophrenia.",
+                "discipline": "neuroscience",
+            },
+            "plan": {
+                "summary": "One typed and approval-gated scientific operation.",
+                "steps": [
+                    {
+                        "title": "Run differential expression",
+                        "objective": "Compare the pre-specified biological conditions.",
+                        "method": "Run PyDESeq2 on validated raw integer read counts.",
+                        "approval_required": True,
+                        "approval_reason": "Review the analysis inputs and compute request.",
+                        "execution_operation": "differential_expression",
+                    }
+                ],
+            },
+        },
+    )
+    assert run_response.status_code == 201
+    run = run_response.json()
+    step_id = run["steps"][0]["step_id"]
+
+    approved = request_api(
+        app,
+        "POST",
+        f"/api/v1/research/runs/{run['run_id']}/steps/{step_id}/approval",
+        {
+            "decision": "approve",
+            "rationale": "Approve the differential-expression operation only.",
+        },
+    )
+    assert approved.status_code == 200
+
+    attempted_geo_download = request_api(
+        app,
+        "POST",
+        f"/api/v1/research/runs/{run['run_id']}/steps/{step_id}/datasets/geo/GSE12345/download",
+    )
+    assert attempted_geo_download.status_code == 409
+    assert "different scientific operation" in attempted_geo_download.json()["detail"]
