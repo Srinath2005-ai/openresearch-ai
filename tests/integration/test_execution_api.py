@@ -19,16 +19,21 @@ def request_api(app, method: str, path: str, payload: dict | None = None):
 
 
 class StubConversationAgent:
+    def __init__(self):
+        self.last_research_context = None
+
     async def reply(self, messages, *, research_context=None):
         assert messages[-1]["role"] == "user"
+        self.last_research_context = research_context
         return "I will distinguish observed evidence from hypotheses."
 
 
 def test_run_approval_conversation_and_report_lifecycle(tmp_path) -> None:
+    conversation_agent = StubConversationAgent()
     app = create_app(
         load_from_environment=False,
         database_path=tmp_path / "app.sqlite3",
-        conversation_agent=StubConversationAgent(),
+        conversation_agent=conversation_agent,
     )
     case_response = request_api(
         app,
@@ -84,6 +89,34 @@ def test_run_approval_conversation_and_report_lifecycle(tmp_path) -> None:
     assert approval.status_code == 200
     assert approval.json()["status"] == "approved"
 
+    source_response = request_api(
+        app,
+        "POST",
+        "/api/v1/research/sources",
+        {
+            "source_type": "journal_article",
+            "title": "A source about a biological pathway",
+            "doi": "10.1234/osmr.context.test",
+        },
+    )
+    assert source_response.status_code == 201
+    evidence_response = request_api(
+        app,
+        "POST",
+        "/api/v1/research/evidence",
+        {
+            "research_id": research_id,
+            "source_id": source_response.json()["source_id"],
+            "claim_text": "The study reports an association in its sampled population.",
+            "claim_type": "association",
+            "direction": "supports",
+            "study_design": "case-control",
+            "source_locator": "Abstract; Results",
+            "limitations": ["The design does not establish causality."],
+        },
+    )
+    assert evidence_response.status_code == 201
+
     conversation = request_api(
         app,
         "POST",
@@ -101,6 +134,10 @@ def test_run_approval_conversation_and_report_lifecycle(tmp_path) -> None:
     )
     assert reply.status_code == 200
     assert reply.json()["message"]["role"] == "assistant"
+    assert "A source about a biological pathway" in conversation_agent.last_research_context
+    assert "review=unreviewed" in conversation_agent.last_research_context
+    assert "Approved differential-expression operation" in conversation_agent.last_research_context
+    assert "sha256=" not in conversation_agent.last_research_context
     history = request_api(
         app,
         "GET",
