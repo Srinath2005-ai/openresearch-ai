@@ -156,6 +156,12 @@
       "workstream_id": "sequence_characterization",
       "required": "conditional",
       "purpose": "Validate reference sequence identity and characterize basic sequence properties.",
+      "entry_gate": [
+        "a stable sequence accession and version are selected",
+        "organism and isoform identity are checked against the source",
+        "sequence licensing or usage terms are reviewed",
+        "the exact sequence used is preserved with a checksum"
+      ],
       "minimum_outputs": [
         "stable sequence accession and version",
         "organism and isoform identity",
@@ -168,6 +174,12 @@
       "workstream_id": "structure_assessment",
       "required": "conditional",
       "purpose": "Assess available experimental or predicted structures and their limitations.",
+      "entry_gate": [
+        "an experimental structure or versioned prediction record is located",
+        "the model's target sequence and isoform mapping are checked",
+        "file provenance and usage terms are recorded",
+        "the limits of the structure coverage and confidence metadata are understood"
+      ],
       "minimum_outputs": [
         "structure accession or prediction identifier and version",
         "input sequence-to-structure mapping",
