@@ -52,8 +52,8 @@ class ToolExecutor:
         service. This class does not authenticate users or persist decisions.
         Approval must bind to both the request ID and canonical request digest.
         """
-        # Deep-copy the request so concurrent mutation of nested input dictionaries
-        # cannot change the payload after digest/approval validation.
+        # Deep-copy the request so later mutation of nested values cannot alter
+        # the payload between digest validation and execution.
         request = request.model_copy(deep=True)
         execution_id = uuid4()
         started_at = utc_now()
@@ -74,7 +74,9 @@ class ToolExecutor:
                     code="INVALID_REQUEST_PAYLOAD",
                     message="Request payload cannot be represented as canonical JSON.",
                 ),
-                
+                None,
+                None,
+                approval_id,
             )
 
         try:
@@ -86,8 +88,13 @@ class ToolExecutor:
                 started_at,
                 timer_started,
                 ToolStatus.FAILED,
-                ToolError(code="TOOL_NOT_FOUND", message="Requested tool is not registered."),
-                
+                ToolError(
+                    code="TOOL_NOT_FOUND",
+                    message="Requested tool is not registered.",
+                ),
+                request_digest,
+                input_digest,
+                approval_id,
             )
         except ToolVersionNotFoundError:
             return self._finish(
@@ -100,7 +107,9 @@ class ToolExecutor:
                     code="TOOL_VERSION_UNAVAILABLE",
                     message="Requested tool version is not registered.",
                 ),
-                
+                request_digest,
+                input_digest,
+                approval_id,
             )
 
         spec = tool.spec
@@ -125,7 +134,9 @@ class ToolExecutor:
                     message="Tool inputs do not match the registered input schema.",
                     details={"validation_errors": details},
                 ),
-                
+                request_digest,
+                input_digest,
+                approval_id,
             )
 
         if spec.requires_approval:
@@ -140,7 +151,9 @@ class ToolExecutor:
                         code="APPROVAL_REQUIRED",
                         message="This tool requires an approval decision for this request.",
                     ),
-                    
+                    request_digest,
+                    input_digest,
+                    approval_id,
                 )
             if (
                 approval.request_id != request.request_id
@@ -156,7 +169,9 @@ class ToolExecutor:
                         code="APPROVAL_REQUEST_MISMATCH",
                         message="Approval does not match this exact tool request.",
                     ),
-                    
+                    request_digest,
+                    input_digest,
+                    approval_id,
                 )
             if approval.expires_at is not None and approval.expires_at <= utc_now():
                 return self._finish(
@@ -169,7 +184,9 @@ class ToolExecutor:
                         code="APPROVAL_EXPIRED",
                         message="The approval for this tool request has expired.",
                     ),
-                    
+                    request_digest,
+                    input_digest,
+                    approval_id,
                 )
             if approval.state != ApprovalState.APPROVED:
                 return self._finish(
@@ -182,7 +199,9 @@ class ToolExecutor:
                         code="APPROVAL_REJECTED",
                         message="The requested tool execution was not approved.",
                     ),
-                    
+                    request_digest,
+                    input_digest,
+                    approval_id,
                 )
 
         context = ToolExecutionContext(
@@ -215,7 +234,9 @@ class ToolExecutor:
                     message="Tool execution failed. Consult protected server logs.",
                     retryable=False,
                 ),
-                
+                request_digest,
+                input_digest,
+                approval_id,
             )
 
         if isinstance(raw_output, ToolExecutionOutput):
@@ -248,8 +269,11 @@ class ToolExecutor:
                     message="Tool output does not match its registered output schema.",
                     details={"validation_errors": details},
                 ),
-                
-                output_artifacts=output_artifacts, warnings=warnings,
+                request_digest,
+                input_digest,
+                approval_id,
+                output_artifacts=output_artifacts,
+                warnings=warnings,
             )
 
         return self._finish(
