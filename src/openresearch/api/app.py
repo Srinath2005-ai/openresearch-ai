@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
@@ -34,32 +35,31 @@ from openresearch.contracts.evidence import (
 )
 from openresearch.contracts.literature import PubMedAbstract, PubMedSearchResponse
 from openresearch.contracts.research import ResearchPlan, ResearchRequest
-from openresearch.literature.pubmed import PubMedClient, PubMedError
 from openresearch.datasets.geo import GeoClient, GeoError
-from openresearch.structure.protein import ProteinStructureClient, ProteinStructureError
+from openresearch.docking.vina import (
+    AutoDockVinaDockerExecutor,
+    DockingConfigurationError,
+    DockingExecutionError,
+)
+from openresearch.literature.pubmed import PubMedClient, PubMedError
+from openresearch.llm.openai_compatible import (
+    ModelConfigurationError,
+    ModelGatewayError,
+    OpenAICompatibleChatModel,
+)
 from openresearch.omics.deseq2 import OmicsDependencyError, OmicsInputError, run_deseq2
 from openresearch.omics.pathways import (
     PathwayAnalysisError,
     PathwayDependencyError,
     run_enrichr,
 )
-from openresearch.docking.vina import (
-    AutoDockVinaDockerExecutor,
-    DockingConfigurationError,
-    DockingExecutionError,
-)
 from openresearch.reports.generator import build_research_report
-from openresearch.llm.openai_compatible import (
-    ModelConfigurationError,
-    ModelGatewayError,
-    OpenAICompatibleChatModel,
-)
+from openresearch.storage.artifacts import ArtifactStorageError, ArtifactWorkspace
 from openresearch.storage.execution import (
     SQLiteExecutionStore,
     WorkflowConflictError,
     WorkflowNotFoundError,
 )
-from openresearch.storage.artifacts import ArtifactStorageError, ArtifactWorkspace
 from openresearch.storage.evidence import (
     DuplicateSourceError,
     EvidenceNotFoundError,
@@ -67,6 +67,7 @@ from openresearch.storage.evidence import (
     SourceNotFoundError,
     SQLiteEvidenceStore,
 )
+from openresearch.structure.protein import ProteinStructureClient, ProteinStructureError
 from openresearch.voice.openai_compatible import (
     OpenAICompatibleVoice,
     VoiceGatewayError,
@@ -323,7 +324,10 @@ def create_app(
         if app.state.voice_service is None:
             raise HTTPException(
                 status_code=503,
-                detail="Voice input is not configured. Set OPENRESEARCH_AUDIO_BASE_URL and OPENRESEARCH_STT_MODEL.",
+                detail=(
+                    "Voice input is not configured. Set OPENRESEARCH_AUDIO_BASE_URL "
+                    "and OPENRESEARCH_STT_MODEL."
+                ),
             )
         audio = await request.body()
         if len(audio) > 20 * 1024 * 1024:
@@ -479,7 +483,10 @@ def create_app(
             raise HTTPException(status_code=502, detail=str(exc)) from exc
         except Exception as exc:
             app.state.execution_store.fail_step(run_id, step_id, str(exc))
-            raise HTTPException(status_code=500, detail="GEO download or artifact registration failed") from exc
+            raise HTTPException(
+                status_code=500,
+                detail="GEO download or artifact registration failed",
+            ) from exc
 
     @app.post(
         "/api/v1/research/runs/{run_id}/steps/{step_id}/proteins/{accession}/alphafold/download"
@@ -550,13 +557,13 @@ def create_app(
     async def execute_differential_expression(
         run_id: UUID,
         step_id: UUID,
-        counts_file: UploadFile = File(...),
-        metadata_file: UploadFile = File(...),
-        condition_column: str = Form(...),
-        tested_level: str = Form(...),
-        reference_level: str = Form(...),
-        alpha: float = Form(default=0.05),
-        n_cpus: int = Form(default=2),
+        counts_file: Annotated[UploadFile, File()],
+        metadata_file: Annotated[UploadFile, File()],
+        condition_column: Annotated[str, Form()],
+        tested_level: Annotated[str, Form()],
+        reference_level: Annotated[str, Form()],
+        alpha: Annotated[float, Form()] = 0.05,
+        n_cpus: Annotated[int, Form()] = 2,
     ):
         """Run PyDESeq2 from user-supplied raw integer counts and sample metadata."""
         try:
@@ -781,9 +788,9 @@ def create_app(
     async def execute_vina_docking(
         run_id: UUID,
         step_id: UUID,
-        request_json: str = Form(...),
-        receptor_file: UploadFile = File(...),
-        ligand_file: UploadFile = File(...),
+        request_json: Annotated[str, Form()],
+        receptor_file: Annotated[UploadFile, File()],
+        ligand_file: Annotated[UploadFile, File()],
     ):
         """Execute Vina in an isolated pinned Docker image after step approval."""
         try:
@@ -795,7 +802,10 @@ def create_app(
         if Path(ligand_file.filename or "").suffix.lower() != ".pdbqt":
             raise HTTPException(status_code=422, detail="Ligand file must use .pdbqt format")
         if receptor_file.filename == ligand_file.filename:
-            raise HTTPException(status_code=422, detail="Receptor and ligand must be different files")
+            raise HTTPException(
+                status_code=422,
+                detail="Receptor and ligand must be different files",
+            )
         try:
             executor = AutoDockVinaDockerExecutor()
         except DockingConfigurationError as exc:
