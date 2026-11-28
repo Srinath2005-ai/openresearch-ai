@@ -368,6 +368,69 @@ def create_app(
         except PubMedError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
 
+    @app.get(
+        "/api/v1/literature/pubmed/{pmid}/abstract",
+        response_model=PubMedAbstract,
+    )
+    async def fetch_pubmed_abstract(pmid: str) -> PubMedAbstract:
+        """Retrieve a PubMed abstract record; this is not a full-text downloader."""
+        try:
+            return await app.state.pubmed_client.fetch_abstract(pmid)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except PubMedError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    @app.get("/api/v1/datasets/geo/search")
+    async def search_geo(
+        query: str = Query(min_length=3, max_length=500),
+        limit: int = Query(default=20, ge=1, le=50),
+    ):
+        """Search GEO Series metadata. Search results are candidates, not quality ratings."""
+        try:
+            return await app.state.geo_client.search(query, limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except GeoError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    @app.get("/api/v1/proteins/uniprot/search")
+    async def search_uniprot(
+        gene_symbol: str = Query(min_length=1, max_length=30),
+        organism_id: int = Query(default=9606, gt=0),
+        limit: int = Query(default=10, ge=1, le=25),
+    ):
+        """Resolve gene symbols to UniProt sequence records for human review."""
+        try:
+            return await app.state.protein_client.search_uniprot(
+                gene_symbol,
+                organism_id=organism_id,
+                limit=limit,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except ProteinStructureError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    @app.get("/api/v1/proteins/uniprot/{accession}")
+    async def get_uniprot_protein(accession: str):
+        try:
+            return await app.state.protein_client.get_uniprot(accession)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except ProteinStructureError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    @app.get("/api/v1/proteins/uniprot/{accession}/alphafold")
+    async def get_alphafold_prediction(accession: str):
+        """Retrieve prediction metadata; no docking suitability is inferred."""
+        try:
+            return await app.state.protein_client.get_alphafold_prediction(accession)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except ProteinStructureError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
     @app.post(
         "/api/v1/research/cases",
         response_model=ResearchCaseRecord,
