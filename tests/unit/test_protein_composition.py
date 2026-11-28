@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 import pytest
 from pydantic import ValidationError
 
@@ -6,7 +8,6 @@ from openresearch.plugins.sequence.composition import (
     ProteinCompositionTool,
 )
 from openresearch.tools.base import ToolExecutionContext
-from uuid import uuid4
 
 
 def make_context() -> ToolExecutionContext:
