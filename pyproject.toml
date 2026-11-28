@@ -8,6 +8,9 @@ version = "0.1.0"
 description = "A modular platform for reproducible AI-assisted scientific research."
 readme = "README.md"
 requires-python = ">=3.11"
+dependencies = [
+  "pydantic>=2.7,<3",
+]
 
 [project.optional-dependencies]
 dev = [
