@@ -139,7 +139,10 @@ def create_task_run(
             "remote service availability, or resource limits."
         ],
         "limitations": [
-            "A completed computational step does not establish biological causality or clinical efficacy."
+            (
+                "A completed computational step does not establish biological causality "
+                "or clinical efficacy."
+            ),
         ],
         "questions_for_researcher": [],
     }
@@ -655,8 +658,14 @@ with tabs[2]:
                         task = create_task_run(
                             case,
                             title=f"Download GEO {dataset['accession']} Series Matrix",
-                            objective="Retrieve the public GEO Series Matrix and preserve its source URL and checksum.",
-                            method="Download the compressed Series Matrix file from the NCBI GEO FTP endpoint.",
+                            objective=(
+                                "Retrieve the public GEO Series Matrix and preserve "
+                                "its source URL and checksum."
+                            ),
+                            method=(
+                                "Download the compressed Series Matrix file from the "
+                                "NCBI GEO FTP endpoint."
+                            ),
                             approval_reason=(
                                 "This transfers a public dataset to the local research workspace "
                                 "and consumes storage."
@@ -769,7 +778,7 @@ with tabs[3]:
                         result = response.json()
                         st.success("Differential expression completed.")
                         st.json(result["analysis"])
-                        for name, artifact in result["artifacts"].items():
+                        for _name, artifact in result["artifacts"].items():
                             if artifact:
                                 show_artifact_download(de_run_id, artifact)
                 elif run_de_clicked:
@@ -785,7 +794,10 @@ with tabs[3]:
             task = create_task_run(
                 case,
                 title="Gene-set over-representation analysis",
-                objective="Test whether a pre-specified gene list is over-represented in a selected library.",
+                objective=(
+                    "Test whether a pre-specified gene list is over-represented "
+                    "in a selected library."
+                ),
                 method="Run Enrichr through GSEApy with a researcher-selected gene-set library.",
                 approval_reason=(
                     "The selected gene list will be transmitted to the external Enrichr service."
@@ -802,7 +814,10 @@ with tabs[3]:
                         "Gene identifiers (one per line)",
                         placeholder="OSMR\nJAK1\nSTAT3",
                     )
-                    library = st.text_input("Enrichr gene-set library", value="GO_Biological_Process_2023")
+                    library = st.text_input(
+                        "Enrichr gene-set library",
+                        value="GO_Biological_Process_2023",
+                    )
                     external_approval = st.checkbox(
                         "I explicitly approve sending these identifiers to Enrichr."
                     )
@@ -852,7 +867,10 @@ with tabs[4]:
                 st.session_state["uniprot_results"] = proteins
         for protein in st.session_state.get("uniprot_results", []):
             with st.container(border=True):
-                st.markdown(f"**{protein['protein_name']} ({protein.get('gene_symbol') or 'gene unknown'})**")
+                st.markdown(
+                    f"**{protein['protein_name']} "
+                    f"({protein.get('gene_symbol') or 'gene unknown'})**"
+                )
                 st.caption(
                     f"{protein['accession']} · {protein['organism']} · "
                     f"{protein['sequence_length']} amino acids"
@@ -885,10 +903,15 @@ with tabs[4]:
                     task = create_task_run(
                         case,
                         title=f"Download AlphaFold structure {selected_protein['accession']}",
-                        objective="Download a predicted protein coordinate model and preserve provenance.",
+                        objective=(
+                            "Download a predicted protein coordinate model and preserve provenance."
+                        ),
                         method="Retrieve the AlphaFold Database coordinate file and checksum it.",
                         approval_reason=(
-                            "The predicted structure will be downloaded into the private run workspace."
+                            (
+                                "The predicted structure will be downloaded into the private "
+                                "run workspace."
+                            ),
                         ),
                     )
                     if isinstance(task, dict):
@@ -919,17 +942,24 @@ with tabs[4]:
         st.warning(
             "Docking is not automatically appropriate. This executor requires prepared receptor "
             "and ligand PDBQT files, a justified binding-site grid, a pinned Docker image and "
-            "explicit approval. It does not prepare ligands/receptors or establish binding affinity."
+            "explicit approval. It does not prepare ligands/receptors or establish binding "
+            "affinity."
         )
         if st.button("Create approval-gated Vina docking task"):
             task = create_task_run(
                 case,
                 title="Exploratory AutoDock Vina docking",
-                objective="Evaluate candidate poses only if receptor, ligand and binding-site assumptions are justified.",
-                method="Run AutoDock Vina in a no-network container with resource limits and recorded parameters.",
+                objective=(
+                    "Evaluate candidate poses only if receptor, ligand and binding-site "
+                    "assumptions are justified."
+                ),
+                method=(
+                    "Run AutoDock Vina in a no-network container with resource limits "
+                    "and recorded parameters."
+                ),
                 approval_reason=(
-                    "Docking uses compute resources and depends on prepared inputs and a defensible "
-                    "binding-site rationale. Owner approval is required."
+                    "Docking uses compute resources and depends on prepared inputs and a "
+                    "defensible binding-site rationale. Owner approval is required."
                 ),
             )
             if isinstance(task, dict):
@@ -956,9 +986,15 @@ with tabs[4]:
                     center_x = st.number_input("Grid center X (Å)", value=0.0)
                     center_y = st.number_input("Grid center Y (Å)", value=0.0)
                     center_z = st.number_input("Grid center Z (Å)", value=0.0)
-                    size_x = st.number_input("Grid size X (Å)", min_value=5.0, max_value=60.0, value=20.0)
-                    size_y = st.number_input("Grid size Y (Å)", min_value=5.0, max_value=60.0, value=20.0)
-                    size_z = st.number_input("Grid size Z (Å)", min_value=5.0, max_value=60.0, value=20.0)
+                    size_x = st.number_input(
+                        "Grid size X (Å)", min_value=5.0, max_value=60.0, value=20.0
+                    )
+                    size_y = st.number_input(
+                        "Grid size Y (Å)", min_value=5.0, max_value=60.0, value=20.0
+                    )
+                    size_z = st.number_input(
+                        "Grid size Z (Å)", min_value=5.0, max_value=60.0, value=20.0
+                    )
                     exhaustiveness = st.slider("Search exhaustiveness", 1, 64, 8)
                     execute_vina = st.form_submit_button("Run approved docking")
                 if execute_vina:
