@@ -140,6 +140,7 @@ class ConversationMessageInput(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     content: str = Field(min_length=1, max_length=12_000)
+    modality: Literal["text", "voice_transcription"] = "text"
 
 
 class ConversationMessageRecord(BaseModel):
