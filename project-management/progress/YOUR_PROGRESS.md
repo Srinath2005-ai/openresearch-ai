@@ -1,24 +1,26 @@
-# Scientific Engineering Lead — Progress
+# Project Owner — Development Progress
 
 **Last updated:** 2026-11-28  
-**Status:** Repository bootstrap and scientific subsystem planning.
+**Operating model:** Single owner; all workstreams are managed in one repository and sequenced through focused branches.
 
-## Ownership
-Scientific tool SDK/registry, bioinformatics and transcriptomics workflows, protein sequence/structure analysis, AlphaFold integration, docking/MD adapters, scientific validation, provenance/reproducibility, OSMR benchmark, and integration oversight.
+## Current baseline
 
-## Update format
-- Completed:
-- In progress:
-- Branch / PR:
-- Files changed:
-- Tests executed and results:
-- Decisions needed:
-- Blockers:
-- Next:
+- Repository and CI bootstrap are present on main.
+- Existing work in draft PRs #1–#5 includes a first-generation scientific tool SDK, protein composition, FASTA validation, an exploratory OSMR benchmark protocol/source screen, omics validation, and 10x MEX validation.
+- PR #5 CI is green on its latest verified head. The other PRs remain unmerged and require their own review before adoption.
+- The repository does not yet have a complete research application, persistent project state, literature RAG, isolated scientific workers, or an integrated docking workflow.
 
-## Initial next steps
-1. Finalize the scientific tool contract and execution lifecycle.
-2. Implement a small registry with strict input validation.
-3. Add provenance/artifact reference primitives.
-4. Select one lightweight, deterministic scientific tool for the first real integration test.
-5. Draft the OSMR benchmark manifest and evaluation rubric before running scientific analyses.
+## Current work
+
+- **Branch:** feat/single-owner-app-foundation
+- **Objective:** retire the former two-lead assumptions and implement the first runnable browser/API research-planning slice.
+- **Scope:** FastAPI, Streamlit workspace, OpenAI-compatible model adapter, strict research-plan models, API tests, setup documentation.
+- **Scientific tool execution:** not enabled in this initial slice.
+
+## Next milestones
+
+1. Complete and verify the application foundation.
+2. Adopt/rework the useful components from PRs #1–#5 into the consolidated development path.
+3. Add persistent project/run state and literature retrieval with source-level citations.
+4. Harden the tool SDK with isolated execution, approval persistence, quotas, and provenance.
+5. Implement and validate an AutoDock Vina workflow before adding more expensive scientific engines.
