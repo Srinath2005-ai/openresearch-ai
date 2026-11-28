@@ -5,7 +5,6 @@ import json
 from openresearch.contracts.research import ResearchPlan, ResearchRequest
 from openresearch.llm.base import StructuredChatModel
 
-
 _SYSTEM_PROMPT = """You are the research-planning component of OpenResearch AI.
 
 Create a cautious, practical research plan for the supplied scientific question.
