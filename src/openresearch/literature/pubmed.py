@@ -6,11 +6,17 @@ import asyncio
 import os
 import re
 import time
+import xml.etree.ElementTree as ET
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
 
-from openresearch.contracts.literature import PubMedArticle, PubMedSearchResponse
+from openresearch.contracts.literature import (
+    PubMedAbstract,
+    PubMedArticle,
+    PubMedSearchResponse,
+)
 
 _EUTILITIES_BASE_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
 _YEAR_PATTERN = re.compile(r"\b(?:19|20)\d{2}\b")
@@ -109,6 +115,102 @@ class PubMedClient:
             query=normalized_query,
             total_results=total_results,
             results=articles,
+        )
+
+    async def fetch_abstract(self, pmid: str) -> PubMedAbstract:
+        """Retrieve a PubMed abstract record by PMID; does not fetch full text."""
+        normalized_pmid = pmid.strip()
+        if not normalized_pmid.isdigit() or len(normalized_pmid) > 12:
+            raise ValueError("pmid must contain 1 to 12 digits")
+        try:
+            async with httpx.AsyncClient(
+                timeout=self._timeout_seconds,
+                transport=self._transport,
+            ) as client:
+                response = await client.get(
+                    f"{_EUTILITIES_BASE_URL}/efetch.fcgi",
+                    params={
+                        "db": "pubmed",
+                        "id": normalized_pmid,
+                        "retmode": "xml",
+                        "tool": "OpenResearchAI",
+                        **({"email": self._email} if self._email else {}),
+                        **({"api_key": self._api_key} if self._api_key else {}),
+                    },
+                )
+                if response.status_code == 429:
+                    raise PubMedError("NCBI rate limit reached; wait before retrieving abstracts")
+                response.raise_for_status()
+                root = ET.fromstring(response.text)
+        except PubMedError:
+            raise
+        except httpx.TimeoutException as exc:
+            raise PubMedError("The NCBI PubMed abstract retrieval timed out") from exc
+        except httpx.HTTPStatusError as exc:
+            raise PubMedError(
+                f"The NCBI PubMed service returned HTTP {exc.response.status_code}"
+            ) from exc
+        except (httpx.HTTPError, ET.ParseError) as exc:
+            raise PubMedError("Could not retrieve a valid PubMed abstract record") from exc
+
+        article = root.find(".//PubmedArticle")
+        if article is None:
+            raise PubMedError(f"PubMed returned no article for PMID {normalized_pmid}")
+        returned_pmid = article.findtext(".//PMID")
+        if returned_pmid != normalized_pmid:
+            raise PubMedError("PubMed response identifier did not match the requested PMID")
+
+        title_element = article.find(".//ArticleTitle")
+        title = "".join(title_element.itertext()).strip() if title_element is not None else ""
+        abstract_parts: list[str] = []
+        for item in article.findall(".//Abstract/AbstractText"):
+            label = item.attrib.get("Label") or item.attrib.get("NlmCategory")
+            text = "".join(item.itertext()).strip()
+            if text:
+                abstract_parts.append(f"{label}: {text}" if label else text)
+        abstract_text = "\n\n".join(abstract_parts)
+        if not title or not abstract_text:
+            raise PubMedError(
+                f"PubMed record {normalized_pmid} does not contain a usable abstract"
+            )
+
+        authors: list[str] = []
+        for author in article.findall(".//AuthorList/Author"):
+            collective = author.findtext("CollectiveName")
+            if collective:
+                authors.append(collective.strip())
+                continue
+            last = author.findtext("LastName")
+            initials = author.findtext("Initials")
+            name = " ".join(part for part in (initials, last) if part)
+            if name:
+                authors.append(name)
+        journal = (
+            article.findtext(".//Journal/Title")
+            or article.findtext(".//ISOAbbreviation")
+        )
+        pub_year_text = (
+            article.findtext(".//JournalIssue/PubDate/Year")
+            or article.findtext(".//PubDate/Year")
+        )
+        pub_year: int | None = None
+        if pub_year_text and pub_year_text.isdigit():
+            pub_year = int(pub_year_text)
+        else:
+            medline_date = article.findtext(".//PubDate/MedlineDate")
+            match = _YEAR_PATTERN.search(medline_date or "")
+            if match:
+                pub_year = int(match.group(0))
+
+        return PubMedAbstract(
+            pmid=normalized_pmid,
+            title=title,
+            abstract=abstract_text,
+            authors=authors,
+            journal=journal,
+            publication_year=pub_year,
+            url=f"https://pubmed.ncbi.nlm.nih.gov/{normalized_pmid}/",
+            retrieved_at=datetime.now(UTC),
         )
 
     async def _request_json(self, utility: str, params: dict[str, str]) -> dict[str, Any]:
