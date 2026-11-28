@@ -62,6 +62,8 @@ class ToolExecutionOutput(Generic[OutputModel]):
     def __post_init__(self) -> None:
         if not isinstance(self.data, BaseModel):
             raise TypeError("ToolExecutionOutput.data must be a Pydantic model")
+        if any(not isinstance(artifact, ArtifactRef) for artifact in self.artifacts):
+            raise TypeError("ToolExecutionOutput.artifacts must contain ArtifactRef values")
         if any(artifact.sha256 is None for artifact in self.artifacts):
             raise ValueError("every output artifact must include a SHA-256 checksum")
         if any(not warning.strip() for warning in self.warnings):
