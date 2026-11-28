@@ -46,10 +46,7 @@ class OpenAICompatibleVoice:
 
     @classmethod
     def from_env(cls) -> OpenAICompatibleVoice | None:
-        base_url = os.getenv(
-            "OPENRESEARCH_AUDIO_BASE_URL",
-            os.getenv("OPENRESEARCH_LLM_BASE_URL", ""),
-        ).strip()
+        base_url = os.getenv("OPENRESEARCH_AUDIO_BASE_URL", "").strip()
         if not base_url:
             return None
         return cls(
