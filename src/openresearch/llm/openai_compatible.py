@@ -133,7 +133,6 @@ class OpenAICompatibleChatModel:
                 "The model response was not valid JSON for the required research schema"
             ) from exc
 
-
     async def complete_text(
         self,
         *,
