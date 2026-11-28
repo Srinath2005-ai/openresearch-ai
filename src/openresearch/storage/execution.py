@@ -202,9 +202,11 @@ class SQLiteExecutionStore:
                     created_at=now,
                 )
             )
-        run_status = "awaiting_approval" if any(
-            step.approval_status == "pending" for step in steps
-        ) else "draft"
+        run_status = (
+            "awaiting_approval"
+            if any(step.approval_status == "pending" for step in steps)
+            else "draft"
+        )
         with self._connect() as connection:
             connection.execute(
                 """
@@ -234,9 +236,22 @@ class SQLiteExecutionStore:
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
-                        str(step.step_id), str(run_id), step.ordinal, step.key, step.title,
-                        step.objective, step.method, step.status, step.approval_status,
-                        step.approval_reason, "{}", "{}", None, None, None, now.isoformat(),
+                        str(step.step_id),
+                        str(run_id),
+                        step.ordinal,
+                        step.key,
+                        step.title,
+                        step.objective,
+                        step.method,
+                        step.status,
+                        step.approval_status,
+                        step.approval_reason,
+                        "{}",
+                        "{}",
+                        None,
+                        None,
+                        None,
+                        now.isoformat(),
                     ),
                 )
             event = self._event(
