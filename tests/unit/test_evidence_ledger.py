@@ -13,8 +13,8 @@ from openresearch.contracts.evidence import (
 from openresearch.storage.evidence import (
     DuplicateSourceError,
     ResearchCaseNotFoundError,
-    SQLiteEvidenceStore,
     SourceNotFoundError,
+    SQLiteEvidenceStore,
 )
 
 
