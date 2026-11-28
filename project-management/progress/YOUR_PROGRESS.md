@@ -12,26 +12,28 @@ Scientific tool SDK/registry, bioinformatics and transcriptomics workflows, prot
 - Generic scientific tool interface and immutable tool metadata.
 - Explicit allowlist registry with duplicate and exact-version protection.
 - In-process executor with input/output schema validation, request-bound approval, optional expiry, structured errors, and audit metadata.
+- Output wrapper for checksummed artifact references and warnings.
 - First deterministic plugin: canonical protein sequence composition and approximate unmodified peptide molecular mass.
-- Unit tests for contracts, registry, executor, approval replay/expiry, and protein sequence composition.
+- Unit tests for contracts, registry, executor, approval replay/expiry, artifact handling, and protein sequence composition.
 
 ## Branch / PR
 - Branch: `feat/scientific-tool-sdk`
-- PR: not opened yet; waiting for review of the proposed shared contracts.
+- Draft PR: https://github.com/Srinath2005-ai/openresearch-ai/pull/1
+- Shared contracts remain proposed pending review by the AI Platform Engineering Lead.
 
 ## Tests and validation
-- An initial local test pass on the first SDK snapshot reported 17 passed.
-- Additional tests were added after tightening approval binding and artifact provenance; the current branch test suite still needs a fresh run.
-- GitHub Actions status has not yet been verified.
+- Isolated local test suite: 24 passed after the structured output/artifact tests were added.
+- GitHub CI has run; an earlier run failed only on Ruff formatting/UTC modernization. Follow-up changes are pending a fresh successful CI run.
+- Ruff lint previously passed after UTC modernization. Ruff format check still needs a successful rerun.
 
 ## Known limitations / blockers
 - Executor is in-process only. No process sandbox, enforced timeout, cancellation, resource quota, or network/filesystem policy.
 - No database persistence or artifact store adapter yet.
-- Approval objects must come from a trusted host approval service; authentication and persistence are not implemented here.
+- Approval objects must come from a trusted host approval service; authentication, one-time consumption, and durable idempotency are not implemented here.
 - Contract schemas need review by the AI Platform Engineering Lead before being frozen.
 
 ## Next
-1. Run current branch tests and Ruff, then fix all failures.
+1. Get clean GitHub CI (Ruff lint, format, and tests).
 2. Obtain joint contract review from the AI Platform Engineering Lead.
 3. Add a small end-to-end integration from orchestrator mock request to tool result.
 4. Design the isolated runner before integrating Vina, GROMACS, AlphaFold inference, or arbitrary external tools.
