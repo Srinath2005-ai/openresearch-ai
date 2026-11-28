@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
@@ -54,7 +54,7 @@ def test_artifact_ref_validates_checksum_uri_and_provenance() -> None:
         source_uri="https://example.org/dataset",
         source_version="release-1",
         license="CC-BY-4.0",
-        retrieved_at=datetime.now(timezone.utc),
+        retrieved_at=datetime.now(UTC),
     )
     artifact = ArtifactRef(
         artifact_id="artifact-1",
