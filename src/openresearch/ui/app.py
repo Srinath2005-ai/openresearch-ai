@@ -82,7 +82,10 @@ def send_chat_message(conversation_id: str, message: str, voice_input: bool = Fa
     response = api_json(
         "POST",
         f"/api/v1/conversations/{conversation_id}/messages",
-        json={"content": message},
+        json={
+            "content": message,
+            "modality": "voice_transcription" if voice_input else "text",
+        },
     )
     if not isinstance(response, dict):
         return
