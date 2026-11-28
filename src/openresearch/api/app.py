@@ -4,10 +4,18 @@ import os
 from pathlib import Path
 from uuid import UUID
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict
 
+from openresearch.agents.conversation import ResearchConversationAgent
 from openresearch.agents.research_planner import ResearchPlanner
+from openresearch.contracts.execution import (
+    ApprovalRequest,
+    ConversationCreate,
+    ConversationMessageInput,
+    ResearchRunInput,
+    SpeechRequest,
+)
 from openresearch.contracts.evidence import (
     EvidenceInput,
     EvidenceRecord,
@@ -27,12 +35,21 @@ from openresearch.llm.openai_compatible import (
     ModelGatewayError,
     OpenAICompatibleChatModel,
 )
+from openresearch.storage.execution import (
+    SQLiteExecutionStore,
+    WorkflowConflictError,
+    WorkflowNotFoundError,
+)
 from openresearch.storage.evidence import (
     DuplicateSourceError,
     EvidenceNotFoundError,
     ResearchCaseNotFoundError,
     SourceNotFoundError,
     SQLiteEvidenceStore,
+)
+from openresearch.voice.openai_compatible import (
+    OpenAICompatibleVoice,
+    VoiceGatewayError,
 )
 
 
@@ -45,6 +62,7 @@ class HealthResponse(BaseModel):
     llm_configured: bool
     evidence_ledger_enabled: bool
     pubmed_search_enabled: bool
+    voice_configured: bool
     scientific_execution_enabled: bool
 
 
@@ -53,18 +71,26 @@ def create_app(
     *,
     evidence_store: SQLiteEvidenceStore | None = None,
     pubmed_client: PubMedClient | None = None,
+    execution_store: SQLiteExecutionStore | None = None,
+    conversation_agent: ResearchConversationAgent | None = None,
+    voice_service: OpenAICompatibleVoice | None = None,
     database_path: str | Path | None = None,
     load_from_environment: bool = True,
 ) -> FastAPI:
     """Create an application with injectable model and persistence dependencies."""
     configured_planner = planner
-    if configured_planner is None and load_from_environment:
+    configured_model = None
+    if load_from_environment:
         try:
-            model = OpenAICompatibleChatModel.from_env()
+            configured_model = OpenAICompatibleChatModel.from_env()
         except ModelConfigurationError:
-            model = None
-        if model is not None:
-            configured_planner = ResearchPlanner(model)
+            configured_model = None
+    if configured_planner is None and configured_model is not None:
+        configured_planner = ResearchPlanner(configured_model)
+
+    configured_conversation_agent = conversation_agent
+    if configured_conversation_agent is None and configured_model is not None:
+        configured_conversation_agent = ResearchConversationAgent(configured_model)
 
     configured_store = evidence_store
     if configured_store is None:
@@ -82,9 +108,20 @@ def create_app(
             "Scientific tool execution is not enabled."
         ),
     )
+    configured_execution_store = execution_store or SQLiteExecutionStore(configured_path)
+    configured_voice = voice_service
+    if configured_voice is None:
+        try:
+            configured_voice = OpenAICompatibleVoice.from_env()
+        except (ValueError, TypeError):
+            configured_voice = None
+
     app.state.planner = configured_planner
+    app.state.conversation_agent = configured_conversation_agent
     app.state.evidence_store = configured_store
+    app.state.execution_store = configured_execution_store
     app.state.pubmed_client = pubmed_client or PubMedClient.from_env()
+    app.state.voice_service = configured_voice
 
     @app.get("/health", response_model=HealthResponse)
     async def health() -> HealthResponse:
@@ -94,6 +131,7 @@ def create_app(
             llm_configured=app.state.planner is not None,
             evidence_ledger_enabled=True,
             pubmed_search_enabled=True,
+            voice_configured=app.state.voice_service is not None,
             scientific_execution_enabled=False,
         )
 
@@ -112,6 +150,179 @@ def create_app(
         try:
             return await active_planner.create_plan(request)
         except ModelGatewayError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    @app.post(
+        "/api/v1/research/runs",
+        status_code=201,
+        response_model=__import__(
+            "openresearch.contracts.execution", fromlist=["ResearchRunRecord"]
+        ).ResearchRunRecord,
+    )
+    def create_research_run(request: ResearchRunInput):
+        """Save a proposed plan as an auditable run with approval states."""
+        cases = app.state.evidence_store.list_cases(limit=200)
+        case = next(
+            (item for item in cases if item.research_id == request.research_id),
+            None,
+        )
+        if case is None:
+            raise HTTPException(status_code=404, detail="Research case does not exist")
+        if case.question != request.request.question:
+            raise HTTPException(
+                status_code=409,
+                detail="Run question must match the saved research case question",
+            )
+        try:
+            return app.state.execution_store.create_run(request)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.get("/api/v1/research/runs")
+    def list_research_runs(
+        research_id: UUID | None = None,
+        limit: int = Query(default=100, ge=1, le=200),
+    ):
+        return app.state.execution_store.list_runs(research_id=research_id, limit=limit)
+
+    @app.get("/api/v1/research/runs/{run_id}")
+    def get_research_run(run_id: UUID):
+        try:
+            return app.state.execution_store.get_run(run_id)
+        except WorkflowNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.post("/api/v1/research/runs/{run_id}/steps/{step_id}/approval")
+    def decide_step_approval(
+        run_id: UUID,
+        step_id: UUID,
+        request: ApprovalRequest,
+    ):
+        try:
+            return app.state.execution_store.decide_approval(run_id, step_id, request)
+        except WorkflowNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except WorkflowConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @app.get("/api/v1/research/runs/{run_id}/events")
+    def list_run_events(run_id: UUID):
+        try:
+            return app.state.execution_store.list_events(run_id)
+        except WorkflowNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.get("/api/v1/research/runs/{run_id}/artifacts")
+    def list_run_artifacts(run_id: UUID):
+        try:
+            return app.state.execution_store.list_artifacts(run_id)
+        except WorkflowNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.post(
+        "/api/v1/conversations",
+        status_code=201,
+    )
+    def create_conversation(request: ConversationCreate):
+        if request.research_id is not None:
+            cases = app.state.evidence_store.list_cases(limit=200)
+            if not any(item.research_id == request.research_id for item in cases):
+                raise HTTPException(status_code=404, detail="Research case does not exist")
+        return app.state.execution_store.create_conversation(request)
+
+    @app.get("/api/v1/conversations")
+    def list_conversations(limit: int = Query(default=100, ge=1, le=200)):
+        return app.state.execution_store.list_conversations(limit=limit)
+
+    @app.get("/api/v1/conversations/{conversation_id}/messages")
+    def list_conversation_messages(
+        conversation_id: UUID,
+        limit: int = Query(default=100, ge=1, le=200),
+    ):
+        try:
+            return app.state.execution_store.list_messages(conversation_id, limit=limit)
+        except WorkflowNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.post("/api/v1/conversations/{conversation_id}/messages")
+    async def send_conversation_message(
+        conversation_id: UUID,
+        request: ConversationMessageInput,
+    ):
+        if app.state.conversation_agent is None:
+            raise HTTPException(
+                status_code=503,
+                detail="Conversation model is not configured.",
+            )
+        try:
+            conversation = app.state.execution_store.get_conversation(conversation_id)
+            app.state.execution_store.add_message(
+                conversation_id, "user", request.content, "text"
+            )
+            context = None
+            if conversation.research_id is not None:
+                cases = app.state.evidence_store.list_cases(limit=200)
+                case = next(
+                    (item for item in cases if item.research_id == conversation.research_id),
+                    None,
+                )
+                if case is not None:
+                    context = (
+                        f"Research question: {case.question}\n"
+                        f"Discipline: {case.discipline or 'not specified'}\n"
+                        f"Context: {case.context or 'not supplied'}\n"
+                        f"Constraints: {', '.join(case.constraints) or 'none supplied'}"
+                    )
+            messages = app.state.execution_store.list_chat_messages_for_model(
+                conversation_id, limit=20
+            )
+            reply = await app.state.conversation_agent.reply(
+                messages,
+                research_context=context,
+            )
+            assistant_message = app.state.execution_store.add_message(
+                conversation_id, "assistant", reply, "text"
+            )
+            return {"message": assistant_message}
+        except WorkflowNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ModelGatewayError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    @app.post("/api/v1/voice/transcriptions")
+    async def transcribe_voice(request: Request):
+        if app.state.voice_service is None:
+            raise HTTPException(
+                status_code=503,
+                detail="Voice input is not configured. Set OPENRESEARCH_AUDIO_BASE_URL and OPENRESEARCH_STT_MODEL.",
+            )
+        audio = await request.body()
+        if len(audio) > 20 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Audio upload exceeds the 20 MB limit")
+        try:
+            text = await app.state.voice_service.transcribe(
+                audio,
+                filename=request.headers.get("x-audio-filename", "recording.wav"),
+                content_type=request.headers.get("content-type", "audio/wav"),
+            )
+            return {"text": text}
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except VoiceGatewayError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    @app.post("/api/v1/voice/speech")
+    async def synthesize_voice(request: SpeechRequest):
+        if app.state.voice_service is None:
+            raise HTTPException(status_code=503, detail="Voice output is not configured")
+        try:
+            audio = await app.state.voice_service.synthesize(request.text)
+            return Response(content=audio, media_type="audio/mpeg")
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except VoiceGatewayError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     @app.get(
