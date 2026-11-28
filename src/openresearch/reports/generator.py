@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from openresearch.contracts.execution import ArtifactRecord, ResearchRunRecord, RunEventRecord
 from openresearch.contracts.evidence import EvidenceRecord, SourceRecord
+from openresearch.contracts.execution import ArtifactRecord, ResearchRunRecord, RunEventRecord
 
 
 def build_research_report(
