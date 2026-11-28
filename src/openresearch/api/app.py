@@ -14,6 +14,7 @@ from openresearch.agents.conversation import ResearchConversationAgent
 from openresearch.agents.research_planner import ResearchPlanner
 from openresearch.contracts.analysis import PathwayEnrichmentRequest
 from openresearch.contracts.docking import DockingRequest
+from openresearch.contracts.datasets import GeoSeriesMatrixInspection
 from openresearch.contracts.evidence import (
     EvidenceInput,
     EvidenceRecord,
@@ -36,6 +37,7 @@ from openresearch.contracts.execution import (
 from openresearch.contracts.literature import PubMedAbstract, PubMedSearchResponse
 from openresearch.contracts.research import ResearchPlan, ResearchRequest
 from openresearch.datasets.geo import GeoClient, GeoError
+from openresearch.datasets.inspect import GeoInspectionError, inspect_geo_series_matrix
 from openresearch.docking.vina import (
     AutoDockVinaDockerExecutor,
     DockingConfigurationError,
@@ -907,6 +909,86 @@ def create_app(
         except Exception as exc:
             app.state.execution_store.fail_step(run_id, step_id, str(exc))
             raise HTTPException(status_code=500, detail="Docking execution failed") from exc
+
+    @app.post(
+        "/api/v1/research/runs/{run_id}/artifacts/{artifact_id}/inspect-geo-series-matrix",
+        response_model=GeoSeriesMatrixInspection,
+    )
+    async def inspect_geo_artifact(run_id: UUID, artifact_id: UUID) -> GeoSeriesMatrixInspection:
+        """Inspect a downloaded GEO Series Matrix and preserve a JSON report artifact."""
+        try:
+            run = app.state.execution_store.get_run(run_id)
+            artifact = app.state.execution_store.get_artifact(run_id, artifact_id)
+            if artifact.kind != "dataset":
+                raise HTTPException(
+                    status_code=409,
+                    detail="Only a registered dataset artifact can be inspected as GEO Series Matrix.",
+                )
+            if artifact.step_id is None:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Dataset artifact is not associated with a completed research step.",
+                )
+            step = next(
+                (item for item in run.steps if item.step_id == artifact.step_id),
+                None,
+            )
+            if step is None or step.status != "completed":
+                raise HTTPException(
+                    status_code=409,
+                    detail="The dataset download step must be completed before inspection.",
+                )
+            accession = artifact.provenance.get("accession")
+            if not accession:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Dataset artifact is missing its GEO accession provenance.",
+                )
+            dataset_path = app.state.artifact_workspace.resolve_artifact(
+                artifact.relative_path
+            )
+            report = await run_in_threadpool(
+                inspect_geo_series_matrix,
+                dataset_path,
+                accession=accession,
+            )
+            report_dir = app.state.artifact_workspace.step_outputs_directory(
+                run_id,
+                artifact.step_id,
+            )
+            report_path = report_dir / "geo_series_matrix_inspection.json"
+            report_path.write_text(report.model_dump_json(indent=2), encoding="utf-8")
+            inspection_artifact = app.state.artifact_workspace.register_file(
+                app.state.execution_store,
+                run_id=run_id,
+                step_id=artifact.step_id,
+                kind="other",
+                path=report_path,
+                provenance={
+                    "inspection_of_artifact_id": str(artifact.artifact_id),
+                    "source_accession": accession,
+                    "inspection_type": "geo_series_matrix_structure",
+                },
+            )
+            app.state.execution_store.record_event(
+                run_id,
+                "geo_series_matrix_inspected",
+                step_id=artifact.step_id,
+                detail={
+                    "source_artifact_id": str(artifact.artifact_id),
+                    "inspection_artifact_id": str(inspection_artifact.artifact_id),
+                    "sample_count": report.sample_count,
+                    "gene_rows": report.gene_rows,
+                    "may_be_integer_like": report.may_be_integer_like,
+                },
+            )
+            return report
+        except WorkflowNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ArtifactStorageError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except GeoInspectionError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.post("/api/v1/research/runs/{run_id}/report")
     def generate_run_report(run_id: UUID):
