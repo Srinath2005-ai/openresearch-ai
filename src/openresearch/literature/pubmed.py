@@ -185,8 +185,8 @@ class PubMedClient:
             if name:
                 authors.append(name)
         journal = article.findtext(".//Journal/Title") or article.findtext(".//ISOAbbreviation")
-        pub_year_text = (
-            article.findtext(".//JournalIssue/PubDate/Year") or article.findtext(".//PubDate/Year")
+        pub_year_text = article.findtext(".//JournalIssue/PubDate/Year") or article.findtext(
+            ".//PubDate/Year"
         )
         pub_year: int | None = None
         if pub_year_text and pub_year_text.isdigit():
