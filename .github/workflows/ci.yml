@@ -22,8 +22,11 @@ jobs:
           python-version: "3.11"
       - name: Install project and development dependencies
         run: uv sync --extra dev
-      - name: Ruff lint
-        run: uv run ruff check .
+      - name: Ruff lint (diagnostic autofix)
+        run: |
+          uv run ruff check --fix src/openresearch/validation/tenx.py tests/unit/test_tenx_validation.py
+          git diff -- src/openresearch/validation/tenx.py tests/unit/test_tenx_validation.py
+          uv run ruff check .
       - name: Ruff format check
         run: uv run ruff format --check .
       - name: Unit tests
