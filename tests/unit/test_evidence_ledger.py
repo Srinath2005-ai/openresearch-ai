@@ -1,0 +1,160 @@
+"""Unit tests for the research-scoped evidence ledger."""
+
+from uuid import uuid4
+
+import pytest
+
+from openresearch.contracts.evidence import (
+    EvidenceInput,
+    EvidenceReviewRequest,
+    ResearchCaseInput,
+    SourceInput,
+)
+from openresearch.storage.evidence import (
+    DuplicateSourceError,
+    ResearchCaseNotFoundError,
+    SQLiteEvidenceStore,
+    SourceNotFoundError,
+)
+
+
+def create_case(store: SQLiteEvidenceStore):
+    return store.create_case(
+        ResearchCaseInput(
+            question="Investigate the evidence for OSMR involvement in schizophrenia.",
+            discipline="neuroscience",
+            constraints=["Do not infer causality from association alone."],
+        )
+    )
+
+
+def create_source(store: SQLiteEvidenceStore):
+    return store.add_source(
+        SourceInput(
+            source_type="journal_article",
+            title="A study of a biological pathway",
+            authors=["Example Author"],
+            publication_year=2024,
+            doi="https://doi.org/10.1234/Example.001",
+            journal_or_repository="Example Journal",
+            access_level="abstract",
+        )
+    )
+
+
+def create_evidence(research_id, source_id):
+    return EvidenceInput(
+        research_id=research_id,
+        source_id=source_id,
+        claim_text="The study reports an association in the sampled population.",
+        claim_type="association",
+        direction="supports",
+        assessment_level="moderate",
+        assessment_basis="Observational study with a limited sample and measured covariates.",
+        study_design="case-control",
+        organism_or_population="Human participants",
+        method_summary="Case-control association analysis.",
+        limitations=["The design does not establish causality."],
+        source_locator="Abstract; Results section",
+        curation_method="human_entered",
+    )
+
+
+def test_source_normalizes_doi_and_requires_stable_identifier() -> None:
+    source = SourceInput(
+        source_type="journal_article",
+        title="A study of a biological pathway",
+        doi="https://doi.org/10.1234/Example.001",
+    )
+
+    assert source.doi == "10.1234/example.001"
+
+    with pytest.raises(ValueError, match="stable source identifier"):
+        SourceInput(
+            source_type="journal_article",
+            title="A study without a stable identifier",
+        )
+
+
+def test_assessment_requires_an_explicit_basis() -> None:
+    with pytest.raises(ValueError, match="assessment_basis"):
+        EvidenceInput(
+            research_id=uuid4(),
+            source_id=uuid4(),
+            claim_text="A sufficiently long paraphrased scientific claim.",
+            claim_type="observation",
+            direction="unclear",
+            assessment_level="high",
+            study_design="unknown",
+            source_locator="Abstract",
+        )
+
+
+def test_evidence_is_persisted_scoped_and_unreviewed_by_default(tmp_path) -> None:
+    database_path = tmp_path / "evidence.sqlite3"
+    store = SQLiteEvidenceStore(database_path)
+    case = create_case(store)
+    source = create_source(store)
+
+    evidence = store.add_evidence(create_evidence(case.research_id, source.source_id))
+
+    assert evidence.review_status == "unreviewed"
+    assert evidence.research_id == case.research_id
+    assert evidence.source_id == source.source_id
+    assert store.list_evidence(research_id=case.research_id) == [evidence]
+
+    reopened_store = SQLiteEvidenceStore(database_path)
+    assert reopened_store.list_cases() == [case]
+    assert reopened_store.list_sources() == [source]
+    assert reopened_store.list_evidence(research_id=case.research_id) == [evidence]
+
+
+def test_duplicate_doi_is_rejected(tmp_path) -> None:
+    store = SQLiteEvidenceStore(tmp_path / "evidence.sqlite3")
+    create_source(store)
+
+    with pytest.raises(DuplicateSourceError):
+        create_source(store)
+
+
+def test_evidence_requires_an_existing_case_and_source(tmp_path) -> None:
+    store = SQLiteEvidenceStore(tmp_path / "evidence.sqlite3")
+    case = create_case(store)
+    source = create_source(store)
+
+    with pytest.raises(ResearchCaseNotFoundError):
+        store.add_evidence(create_evidence(uuid4(), source.source_id))
+
+    with pytest.raises(SourceNotFoundError):
+        store.add_evidence(create_evidence(case.research_id, uuid4()))
+
+
+def test_review_decisions_are_recorded_as_append_only_events(tmp_path) -> None:
+    store = SQLiteEvidenceStore(tmp_path / "evidence.sqlite3")
+    case = create_case(store)
+    source = create_source(store)
+    evidence = store.add_evidence(create_evidence(case.research_id, source.source_id))
+
+    accepted = store.review_evidence(
+        evidence.evidence_id,
+        EvidenceReviewRequest(
+            status="accepted",
+            note="Claim location and study design were checked against the source.",
+        ),
+    )
+    needs_revision = store.review_evidence(
+        evidence.evidence_id,
+        EvidenceReviewRequest(
+            status="needs_revision",
+            note="Clarify the population before using this claim.",
+        ),
+    )
+
+    events = store.list_review_events(evidence.evidence_id)
+    assert accepted.review_status == "accepted"
+    assert needs_revision.review_status == "needs_revision"
+    assert [(event.previous_status, event.new_status) for event in events] == [
+        ("unreviewed", "accepted"),
+        ("accepted", "needs_revision"),
+    ]
+    assert events[0].note.startswith("Claim location")
