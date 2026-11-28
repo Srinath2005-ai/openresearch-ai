@@ -25,7 +25,7 @@ Scientific tool SDK/registry, bioinformatics and transcriptomics workflows, prot
 - Added `source_screening_log.md` with discovery queries, cautious evidence observations, duplicate-cohort caveats, and next verification steps.
 - The formal evidence cutoff remains null because the web search so far was reconnaissance, not a preregistered/frozen review.
 - Draft PR: https://github.com/Srinath2005-ai/openresearch-ai/pull/3
-- CI before the latest source-screening additions: run 28 passed (Ruff lint, Ruff format, 5 tests); CI after additions is pending.
+- CI run 38 passed after source-screening additions: Ruff lint, Ruff format, and 7 benchmark tests.
 
 ### Omics input validation — PR #4
 - Independent branch: `feat/omics-input-validation`, based on `main`.
