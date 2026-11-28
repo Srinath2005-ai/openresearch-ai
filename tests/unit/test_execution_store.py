@@ -1,5 +1,7 @@
 """Tests for persistent research lifecycle and conversational state."""
 
+import pytest
+
 from openresearch.contracts.execution import (
     ApprovalRequest,
     ConversationCreate,
