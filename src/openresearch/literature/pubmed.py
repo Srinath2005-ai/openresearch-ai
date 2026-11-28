@@ -122,6 +122,7 @@ class PubMedClient:
         normalized_pmid = pmid.strip()
         if not normalized_pmid.isdigit() or len(normalized_pmid) > 12:
             raise ValueError("pmid must contain 1 to 12 digits")
+        await self._wait_rate_limit()
         try:
             async with httpx.AsyncClient(
                 timeout=self._timeout_seconds,
@@ -213,14 +214,18 @@ class PubMedClient:
             retrieved_at=datetime.now(UTC),
         )
 
-    async def _request_json(self, utility: str, params: dict[str, str]) -> dict[str, Any]:
-        """Perform one throttled E-utilities request and validate its JSON envelope."""
+    async def _wait_rate_limit(self) -> None:
+        """Serialize requests in this process to respect NCBI's request spacing."""
         async with self._rate_limit_lock:
             elapsed = time.monotonic() - self._last_request_at
             delay = self._minimum_request_interval - elapsed
             if delay > 0:
                 await asyncio.sleep(delay)
             self._last_request_at = time.monotonic()
+
+    async def _request_json(self, utility: str, params: dict[str, str]) -> dict[str, Any]:
+        """Perform one throttled E-utilities request and validate its JSON envelope."""
+        await self._wait_rate_limit()
 
         request_params = {
             **params,
