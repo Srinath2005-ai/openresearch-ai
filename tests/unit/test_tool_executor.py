@@ -31,9 +31,7 @@ class ExampleOutput(StrictContract):
     doubled: int
 
 
-class ExampleTool(
-    ScientificTool[ExampleInput, ExampleOutput]
-):
+class ExampleTool(ScientificTool[ExampleInput, ExampleOutput]):
     def __init__(
         self,
         *,
@@ -141,9 +139,7 @@ def test_executor_propagates_output_artifacts_and_warnings() -> None:
 
 
 def test_executor_rejects_strict_input_type_mismatch() -> None:
-    result, record = make_executor(ExampleTool()).execute(
-        make_request({"value": "4"})
-    )
+    result, record = make_executor(ExampleTool()).execute(make_request({"value": "4"}))
 
     assert result.status == ToolStatus.FAILED
     assert result.errors[0].code == "INVALID_TOOL_INPUT"
@@ -151,9 +147,7 @@ def test_executor_rejects_strict_input_type_mismatch() -> None:
 
 
 def test_executor_rejects_non_finite_json_number_before_execution() -> None:
-    result, record = make_executor(ExampleTool()).execute(
-        make_request({"value": float("nan")})
-    )
+    result, record = make_executor(ExampleTool()).execute(make_request({"value": float("nan")}))
 
     assert result.status == ToolStatus.FAILED
     assert result.errors[0].code == "INVALID_REQUEST_PAYLOAD"
@@ -206,9 +200,7 @@ def test_executor_rejects_expired_approval() -> None:
         expires_at=now - timedelta(hours=1),
     )
 
-    result, _ = make_executor(ExampleTool(requires_approval=True)).execute(
-        request, approval
-    )
+    result, _ = make_executor(ExampleTool(requires_approval=True)).execute(request, approval)
 
     assert result.status == ToolStatus.DENIED
     assert result.errors[0].code == "APPROVAL_EXPIRED"
