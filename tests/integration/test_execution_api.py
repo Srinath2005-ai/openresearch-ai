@@ -7,13 +7,27 @@ import httpx
 from openresearch.api.app import create_app
 
 
-def request_api(app, method: str, path: str, payload: dict | None = None):
+def request_api(
+    app,
+    method: str,
+    path: str,
+    payload: dict | None = None,
+    *,
+    content: bytes | None = None,
+    headers: dict | None = None,
+):
     async def request():
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app),
             base_url="http://openresearch.test",
         ) as client:
-            return await client.request(method, path, json=payload)
+            return await client.request(
+                method,
+                path,
+                json=payload,
+                content=content,
+                headers=headers,
+            )
 
     return asyncio.run(request())
 
@@ -262,3 +276,70 @@ def test_approval_cannot_be_reused_for_a_different_execution_endpoint(tmp_path) 
     )
     assert attempted_geo_download.status_code == 409
     assert "different scientific operation" in attempted_geo_download.json()["detail"]
+
+
+class StubVoiceService:
+    async def transcribe(self, audio: bytes, *, filename: str, content_type: str):
+        assert audio == b"fake-wav"
+        assert filename == "research_question.wav"
+        assert content_type == "audio/wav"
+        return "Investigate the role of OSMR in schizophrenia."
+
+    async def synthesize(self, text: str):
+        assert text == "Here is the research update."
+        return b"fake-mp3"
+
+
+def test_voice_api_transcribes_audio_and_synthesizes_assistant_reply(tmp_path) -> None:
+    app = create_app(
+        load_from_environment=False,
+        database_path=tmp_path / "voice.sqlite3",
+        voice_service=StubVoiceService(),
+    )
+
+    transcription = request_api(
+        app,
+        "POST",
+        "/api/v1/voice/transcriptions",
+        content=b"fake-wav",
+        headers={
+            "content-type": "audio/wav",
+            "x-audio-filename": "research_question.wav",
+        },
+    )
+    assert transcription.status_code == 200
+    assert transcription.json()["text"] == (
+        "Investigate the role of OSMR in schizophrenia."
+    )
+
+    speech = request_api(
+        app,
+        "POST",
+        "/api/v1/voice/speech",
+        {"text": "Here is the research update."},
+    )
+    assert speech.status_code == 200
+    assert speech.headers["content-type"] == "audio/mpeg"
+    assert speech.content == b"fake-mp3"
+
+
+def test_voice_api_returns_clear_unconfigured_response(tmp_path) -> None:
+    app = create_app(load_from_environment=False, database_path=tmp_path / "voice.sqlite3")
+
+    transcription = request_api(
+        app,
+        "POST",
+        "/api/v1/voice/transcriptions",
+        content=b"fake-wav",
+        headers={"content-type": "audio/wav"},
+    )
+    speech = request_api(
+        app,
+        "POST",
+        "/api/v1/voice/speech",
+        {"text": "Speak this response."},
+    )
+
+    assert transcription.status_code == 503
+    assert "OPENRESEARCH_AUDIO_BASE_URL" in transcription.json()["detail"]
+    assert speech.status_code == 503
