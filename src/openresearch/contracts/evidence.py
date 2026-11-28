@@ -1,10 +1,12 @@
-"""Strict contracts for source records and claim-level evidence."""
+"""Strict contracts for research cases, sources, and claim-level evidence."""
 
 from datetime import datetime
 from typing import Literal
 from uuid import UUID, uuid4
 
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from openresearch.contracts.research import ResearchRequest
 
 SourceType = Literal[
     "journal_article",
@@ -27,6 +29,17 @@ EvidenceDirection = Literal["supports", "contradicts", "contextualizes", "unclea
 AssessmentLevel = Literal["not_assessed", "low", "moderate", "high"]
 CurationMethod = Literal["human_entered", "ai_assisted"]
 ReviewStatus = Literal["unreviewed", "accepted", "rejected", "needs_revision"]
+
+
+class ResearchCaseInput(ResearchRequest):
+    """A research question saved as a persistent case."""
+
+
+class ResearchCaseRecord(ResearchCaseInput):
+    """Persisted research case with a stable identifier."""
+
+    research_id: UUID = Field(default_factory=uuid4)
+    created_at: datetime
 
 
 class SourceInput(BaseModel):
@@ -95,6 +108,7 @@ class EvidenceInput(BaseModel):
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
+    research_id: UUID
     source_id: UUID
     claim_text: str = Field(
         min_length=10,
