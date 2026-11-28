@@ -1,99 +1,147 @@
 # OpenResearch AI
 
-**An AI-assisted scientific research platform for evidence, reproducible analysis, and controlled scientific execution.**
+**A conversational, evidence-grounded scientific research workspace with approval-gated computational workflows.**
 
-OpenResearch AI is intended to help researchers turn a scientific question into an auditable research plan, retrieve and assess evidence, run approved scientific software, validate outputs, and produce reproducible reports. It is a research execution platform, not simply a chatbot.
+OpenResearch AI is intended to help researchers turn a scientific question into a traceable investigation: plan the work, search literature and public data, run selected analyses and scientific software, evaluate the outputs, and produce a reproducible report. The product is more than a chat interface, but chat is the primary way the researcher can discuss the work.
 
-> **Project status:** Early development. The local application now supports research planning, a persistent evidence ledger, and PubMed bibliographic metadata search. Full-text ingestion, automated claim extraction, scientific tool execution, docking, molecular dynamics, and production deployment are not yet available as an integrated product.
+> **Project status:** Research workflow prototype. The current branch contains connected UI/API workflows for PubMed literature retrieval, GEO dataset discovery/download/inspection, differential expression and pathway analysis, UniProt/AlphaFold structure retrieval, optional AutoDock Vina execution, persistent approvals/run history/artifacts, report generation, and text/turn-based voice conversation. This is not yet a validated autonomous researcher or a production deployment.
 
-## Product architecture
+## What the current application can do
 
-- **Research interface:** browser-based workspace for research cases, source metadata, claim-level evidence, plans, approvals, results, and reports.
-- **Backend:** FastAPI API with typed request and response models.
-- **AI layer:** provider-neutral connection to an OpenAI-compatible chat endpoint. The model proposes structured research plans; it does not execute shell commands or scientific software.
-- **Knowledge layer:** local SQLite evidence ledger for source metadata, paraphrased claims, uncertainty/assessment metadata, and review history. PubMed metadata search is available through NCBI E-utilities; full-text ingestion and claim extraction remain planned.
-- **Scientific execution:** planned allowlisted adapters for bioinformatics, protein structure analysis, docking, molecular dynamics, and other scientific tools.
-- **Validation and provenance:** validate record structure, retain source identifiers and claim locators, record review events, checksum artifacts, and preserve execution history as scientific execution is added.
+### Research planning and conversation
+- Create persistent research cases with a question, discipline, context and constraints.
+- Generate a schema-validated proposed research plan through an OpenAI-compatible chat model.
+- Save the plan as a run with step states, approval decisions, events and output manifests.
+- Chat with a research assistant in the selected case. Its prompt context includes saved evidence, recent run statuses, step outcomes and artifact checksums.
+- Use typed chat or record a voice turn. A configured speech provider transcribes the recording, the assistant responds, and optional text-to-speech reads the answer aloud.
 
-## Scientific workflow
+**Voice is turn-based, not continuous full-duplex audio:** record → transcribe → send → hear the response. Voice requires an OpenAI-compatible speech-to-text/text-to-speech endpoint. Text chat remains available without speech configuration.
 
-1. A researcher creates a research case with a question and scope.
-2. The AI can propose a structured plan and declare assumptions, risks, missing inputs, and suggested methods.
-3. A researcher searches PubMed or provides a DOI, PMID, or URL, then explicitly saves selected bibliographic metadata.
-4. A researcher records a paraphrased claim, its source locator, study design, direction, provisional assessment basis, and limitations.
-5. Evidence begins unreviewed. Review decisions are recorded in an append-only review history.
-6. In later releases, retrieval and approved scientific tools will be integrated with validators, provenance, and reproducible reporting.
+### Literature and evidence
+- Search PubMed using NCBI E-utilities and retrieve bibliographic metadata.
+- Fetch the abstract for a selected PubMed record.
+- Explicitly save source metadata to a case's evidence workflow.
+- Curate paraphrased claims with a source locator, claim type, direction, study design and limitations.
+- Record review decisions as an append-only history.
 
-The current application implements research request intake, plan generation, a manually curated evidence ledger, and PubMed metadata search. It does **not** automatically save search results, search all scholarly databases, download abstracts/full text, extract claims with AI, execute scientific tools, or generate a validated scientific conclusion.
+The platform does not automatically extract or verify scientific claims from papers. The reviewer must check the source and record the relevant claim.
+
+### Public datasets and transcriptomics
+- Search NCBI GEO for Series metadata.
+- Download a selected Series Matrix to the private run workspace after approval.
+- Inspect the downloaded compressed Series Matrix and save a structural inspection artifact.
+- Run PyDESeq2 differential expression on researcher-supplied raw non-negative integer counts plus sample metadata, with explicit condition/reference levels and recorded parameters.
+- Run gene-set over-representation through Enrichr/GSEApy after both persisted run approval and explicit approval to send gene identifiers to the external service.
+
+**Important:** GEO Series Matrix files often contain processed/normalized expression values. The application does not assume that they are raw counts. Its inspection is a structural/heuristic check, not proof that integer-like data are raw counts. DESeq2 requires a defensible raw-count input and experimental design. This release does not provide a full FASTQ-to-count RNA-seq pipeline.
+
+### Protein sequence, structure and docking
+- Search UniProt for a gene symbol and organism, and inspect the returned sequence record.
+- Look up AlphaFold prediction metadata and download a PDB/mmCIF coordinate file into the run workspace after approval.
+- Run AutoDock Vina in a pinned Docker image, provided that Docker is available, the image is pinned by SHA-256 digest, and the researcher supplies prepared receptor/ligand PDBQT files plus a justified binding-site grid.
+
+The platform does not prepare receptors or ligands, automatically identify binding sites, or establish that docking is appropriate. Predicted structures and Vina scores are hypothesis-generating outputs—not experimental binding validation, affinity measurements, target engagement, or evidence of therapeutic efficacy.
+
+### Orchestration and reports
+- Persist runs, typed execution operations, step states, approvals and append-only events.
+- Each supported execution endpoint checks that the approved step is bound to the operation being invoked.
+- Store output artifacts in a private workspace with SHA-256 checksums and provenance metadata.
+- Generate a Markdown report from the saved plan, step status, evidence records, sources, events and artifact manifest.
+
+The current chat agent does not autonomously call scientific tools. The researcher uses explicit workflow controls, reviews the operation, and approves each gated step before execution. The report is a transparent template synthesis, not an automatically validated scientific paper; figures and data artifacts are saved separately and linked in the artifact manifest.
+
+## Current feature boundaries
+
+- Literature retrieval is currently PubMed-focused, not a comprehensive search across all scholarly databases.
+- Abstract retrieval is not full-text download or full-text RAG.
+- Evidence claims are manually curated; claim extraction and source-faithfulness verification are not implemented.
+- GEO discovery covers Series metadata and Series Matrix download/inspection; it is not a general-purpose dataset ingestion framework.
+- Differential expression expects raw integer counts and sample metadata. It does not make processed GEO values suitable for DESeq2.
+- AlphaFold integration retrieves prediction metadata and coordinates; detailed structural confidence analysis and ligand/receptor preparation remain future work.
+- Docking requires prepared PDBQT files and a pinned Docker image. It is optional and must be scientifically justified.
+- The conversational agent is grounded in persisted case state but does not itself launch operations from free-form chat.
+- Voice is provider-configured and turn-based. It is not real-time streaming voice.
+- The current app is a single-user local-development prototype with no production authentication, tenant isolation, user management, or public deployment hardening.
+- No OSMR benchmark conclusion has been established by the existence of these software workflows. Scientific validity still requires actual runs, reviewed inputs, and independent interpretation.
 
 ## Development setup
 
 Requirements: Python 3.11+ and uv.
 
-    uv sync --extra dev --extra app
+Install the application, UI, development, and optional omics dependencies:
 
-Configure an OpenAI-compatible chat endpoint using environment variables. A local model server may expose an OpenAI-compatible API; a hosted provider can be used instead.
+    uv sync --extra dev --extra app --extra omics
+
+Configure the OpenAI-compatible chat model in the shell that starts the API:
 
     export OPENRESEARCH_LLM_BASE_URL="http://localhost:11434/v1"
     export OPENRESEARCH_LLM_MODEL="<model-name-served-by-your-endpoint>"
-    # Optional for local endpoints; set real secrets only in your shell/secret manager.
     export OPENRESEARCH_LLM_API_KEY=""
+
+For hosted or local models, use the exact base URL and model identifier exposed by the provider. Never commit provider credentials.
+
+### Enable microphone input and spoken replies
+
+Set a speech provider that implements OpenAI-compatible `/audio/transcriptions` and `/audio/speech` endpoints. For example, with the OpenAI API:
+
+    export OPENRESEARCH_AUDIO_BASE_URL="https://api.openai.com/v1"
+    export OPENRESEARCH_AUDIO_API_KEY="<your-audio-provider-key>"
+    export OPENRESEARCH_STT_MODEL="whisper-1"
+    export OPENRESEARCH_TTS_MODEL="tts-1"
+    export OPENRESEARCH_TTS_VOICE="alloy"
+
+The speech key may be separate from the chat key. If `OPENRESEARCH_AUDIO_API_KEY` is unset, the voice adapter falls back to `OPENRESEARCH_LLM_API_KEY`. Audio recordings and speech text are sent to the configured speech provider; choose a provider and data policy appropriate for your research data. Voice controls become active when the backend reports voice services configured.
+
+### Enable AutoDock Vina
+
+Docker must be installed and running. Configure `OPENRESEARCH_VINA_DOCKER_IMAGE` with an image reference pinned by a SHA-256 digest. The executor rejects unpinned tags. The selected image must contain a compatible `vina` executable. Receptor and ligand preparation are outside the current application and must be completed and reviewed before uploading PDBQT inputs.
+
+### Run locally
 
 Start the API:
 
-    uv run uvicorn openresearch.api.app:app --reload
+    uv run uvicorn openresearch.api.app:app --reload --host 127.0.0.1 --port 8000
 
 In a second terminal, start the browser UI:
 
+    export OPENRESEARCH_API_URL="http://127.0.0.1:8000"
     uv run streamlit run src/openresearch/ui/app.py
 
-The API health endpoint is http://127.0.0.1:8000/health; interactive API documentation is at http://127.0.0.1:8000/docs.
+Open the Streamlit URL shown in the terminal. The API health endpoint is http://127.0.0.1:8000/health and the interactive API documentation is http://127.0.0.1:8000/docs.
 
-The evidence ledger uses SQLite. By default it writes to `data/openresearch.sqlite3`; override this with `OPENRESEARCH_DATABASE_PATH`. The database is local application state and is excluded from version control. Back it up before deleting or moving it. PubMed search uses NCBI E-utilities and supports optional `OPENRESEARCH_NCBI_EMAIL` and `OPENRESEARCH_NCBI_API_KEY` configuration.
+The app reads exported environment variables; it does not automatically load a `.env` file. `.env.example` is a reference only. The SQLite database defaults to `data/openresearch.sqlite3`; artifacts default to `artifacts/`. Both are local state and must be backed up deliberately.
 
-The current application is for local development. It has no production authentication, multi-user tenancy, or remote worker isolation yet. Do not expose it to the public internet or submit sensitive data.
+## Trust, privacy and safety
 
-## Initial benchmark
+- Keep the API bound to localhost. Do not expose the current prototype to the public internet.
+- The app has no production authentication or authorization. Persisted owner approvals are workflow-state controls, not user identity verification.
+- Models propose plans and answer questions; deterministic execution endpoints call only fixed, validated operations. No arbitrary model-generated shell commands are executed.
+- The GEO and UniProt/AlphaFold requests access external services. Enrichr transmits gene identifiers externally and requires explicit additional approval.
+- Chat prompts send conversation content and selected-case context to the configured chat model provider. Voice recordings/transcriptions are sent to the configured speech provider.
+- Evidence review status is a curation state, not a scientific truth label.
+- Preserve original inputs and check artifacts, source identifiers, license/terms, checksums, versions, parameters and limitations before publication or reuse.
 
-The first benchmark investigates evidence related to OSMR biology in schizophrenia research. It tests platform capabilities and does not presume that OSMR is causal, pathogenic, or a validated therapeutic target.
+## Initial benchmark: OSMR
+
+The initial benchmark asks whether available literature and public datasets support specific OSMR-related hypotheses in schizophrenia research. It must not presume that OSMR is causal, pathogenic or therapeutically validated. Association is not causation; predicted structures and docking scores are not experimental proof. A benchmark result must be based on real runs and independently reviewed evidence, not on the existence of a feature.
 
 ## Repository guide
 
-- project-management/ — product specification, architecture, decisions, roadmap, and progress
-- src/openresearch/api/ — HTTP API boundary
-- src/openresearch/contracts/ — typed request, response, and evidence contracts
-- src/openresearch/llm/ — model-provider interfaces and adapters
-- src/openresearch/agents/ — planning and orchestration
-- src/openresearch/storage/ — local persistence adapters
-- src/openresearch/tools/ and plugins/ — scientific tool SDK and adapters
-- src/openresearch/validation/ — scientific input/output validation
-- benchmarks/ — benchmark protocols and evaluation
-- docs/ — architecture and scientific workflow documentation
-- tests/ — unit, integration, security, and benchmark tests
+- `project-management/` — product specification, architecture, decisions, roadmap and progress
+- `src/openresearch/api/` — FastAPI application and HTTP contracts
+- `src/openresearch/agents/` — research planning and conversational assistant
+- `src/openresearch/contracts/` — typed research, dataset, execution and evidence schemas
+- `src/openresearch/literature/` — PubMed client
+- `src/openresearch/datasets/` — GEO client and Series Matrix inspection
+- `src/openresearch/omics/` — PyDESeq2 and pathway-analysis adapters
+- `src/openresearch/structure/` — UniProt and AlphaFold integration
+- `src/openresearch/docking/` — constrained AutoDock Vina executor
+- `src/openresearch/storage/` — evidence, execution and artifact persistence
+- `src/openresearch/reports/` — reproducible Markdown report generator
+- `src/openresearch/voice/` — speech-to-text/text-to-speech adapter
+- `src/openresearch/ui/` — Streamlit research workspace
+- `tests/` — unit and API integration tests
 
-## Evidence-ledger semantics and limitations
+## Licensing
 
-- PubMed search returns bibliographic metadata candidates; a researcher must explicitly save each source. Metadata-only search does not verify full-text availability or reuse rights.
-- Claims must be paraphrased and include a source locator such as an abstract, section, figure, table, or page.
-- Assessment levels are provisional curator judgments, not calibrated evidence grades.
-- An accepted review status records that a review action was submitted; it does not establish source accuracy or scientific validity.
-- Review transitions are retained as history. The local prototype does not authenticate reviewer identity.
-- The database is a single-user local store with no project-level permissions or multi-user isolation.
-
-## Operating principles
-
-- Evidence before conclusions; distinguish observations, associations, hypotheses, and causal claims.
-- Preserve raw inputs and record source, license/terms, retrieval/access date, checksum, software version, parameters, and environment.
-- Models propose plans and structured requests; deterministic policy and validation control execution.
-- Never expose arbitrary model-generated shell, Python, SQL, or filesystem commands.
-- Require explicit approval for external side effects, costly compute, data transfer, restricted data, or destructive actions.
-- Treat docking scores and predicted structures as hypotheses-generating evidence, not experimental proof.
-- Check licenses and terms for every dataset, model, and scientific tool.
-
-## Project ownership
-
-This is a single-owner project. The repository owner makes product, scientific-scope, data-governance, approval, and release decisions. AI coding assistance can implement proposed changes, but does not replace human review or scientific responsibility.
-
-## Contributing and licensing
-
-Read CONTRIBUTING.md and the single-owner development model in project-management/TEAM_OWNERSHIP.md. No license has been selected yet. Until a license is added, do not assume the repository grants permission to reuse or redistribute its contents.
+No license has been selected yet. Until a license is added, do not assume the repository grants permission to reuse or redistribute its contents.
