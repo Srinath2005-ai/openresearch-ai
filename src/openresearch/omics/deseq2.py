@@ -149,9 +149,7 @@ def run_deseq2(
     output.mkdir(parents=True, exist_ok=True)
     result_path = output / "differential_expression.csv"
     result_frame.to_csv(result_path, index_label="gene_id")
-    significant_count = int(
-        (result_frame["padj"].notna() & (result_frame["padj"] < alpha)).sum()
-    )
+    significant_count = int((result_frame["padj"].notna() & (result_frame["padj"] < alpha)).sum())
     plot_path: Path | None = None
     try:
         import matplotlib
