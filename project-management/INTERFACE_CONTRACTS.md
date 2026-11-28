@@ -26,14 +26,17 @@ A changed payload, tool version, or artifact reference invalidates the approval.
 
 Use `openresearch.contracts.digests.canonical_json_sha256` to generate the same digest in the approval service and executor.
 
+**Important current limitation:** The executor does not persist/consume approval decisions or enforce one-time use and idempotency. A repeated execution of the exact same request with the same still-valid approval can run again. The host approval/persistence layer must prevent duplicate side effects before side-effecting tools are enabled.
+
 ## Execution lifecycle
-1. Validate and hash the JSON-compatible request envelope.
-2. Resolve an explicitly registered tool by exact ID and version.
-3. Validate inputs against that tool's Pydantic input model.
-4. Enforce the required approval decision, including digest match and expiry.
-5. Execute the adapter.
-6. Validate output against its Pydantic output model.
-7. Return a structured `ToolResult` and `ExecutionRecord`.
+1. Take a deep snapshot of the validated request.
+2. Hash the JSON-compatible request envelope.
+3. Resolve an explicitly registered tool by exact ID and version.
+4. Validate inputs against that tool's Pydantic input model.
+5. Enforce required approval, including request digest match and expiry.
+6. Execute the adapter.
+7. Validate output against its Pydantic output model.
+8. Return a structured `ToolResult` and `ExecutionRecord`, including output artifact references and warnings where provided.
 
 A successful process return is not equivalent to scientific validation. Output schema validation and domain-specific scientific validation must remain separate.
 
