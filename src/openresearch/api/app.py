@@ -912,7 +912,6 @@ def create_app(
 
     @app.post(
         "/api/v1/research/runs/{run_id}/artifacts/{artifact_id}/inspect-geo-series-matrix",
-        response_model=GeoSeriesMatrixInspection,
     )
     async def inspect_geo_artifact(run_id: UUID, artifact_id: UUID) -> GeoSeriesMatrixInspection:
         """Inspect a downloaded GEO Series Matrix and preserve a JSON report artifact."""
@@ -982,7 +981,10 @@ def create_app(
                     "may_be_integer_like": report.may_be_integer_like,
                 },
             )
-            return report
+            return {
+                "inspection": report,
+                "inspection_artifact": inspection_artifact,
+            }
         except WorkflowNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ArtifactStorageError as exc:
