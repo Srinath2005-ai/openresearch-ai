@@ -42,6 +42,24 @@ class ArtifactWorkspace:
         path.mkdir(parents=True, exist_ok=True)
         return path
 
+    def step_inputs_directory(self, run_id: UUID, step_id: UUID) -> Path:
+        path = (self.run_directory(run_id) / "steps" / str(step_id) / "inputs").resolve()
+        try:
+            path.relative_to(self.run_directory(run_id))
+        except ValueError as exc:
+            raise ArtifactStorageError("Step input path escaped the research workspace") from exc
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    def step_outputs_directory(self, run_id: UUID, step_id: UUID) -> Path:
+        path = (self.run_directory(run_id) / "steps" / str(step_id) / "outputs").resolve()
+        try:
+            path.relative_to(self.run_directory(run_id))
+        except ValueError as exc:
+            raise ArtifactStorageError("Step output path escaped the research workspace") from exc
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
     def save_upload(
         self,
         run_id: UUID,
@@ -88,7 +106,11 @@ class ArtifactWorkspace:
             raise ArtifactStorageError("Artifact path is outside the private workspace") from exc
         if not resolved.is_file():
             raise ArtifactStorageError("Artifact file does not exist")
-        digest = hashlib.sha256(resolved.read_bytes()).hexdigest()
+        hasher = hashlib.sha256()
+        with resolved.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                hasher.update(chunk)
+        digest = hasher.hexdigest()
         record = ArtifactRecord(
             run_id=run_id,
             step_id=step_id,
