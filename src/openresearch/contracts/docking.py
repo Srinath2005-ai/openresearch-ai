@@ -45,7 +45,9 @@ class DockingResult(BaseModel):
     cpu_count: int
     elapsed_seconds: float = Field(ge=0)
     container_image: str
-    execution_isolation: str = "Docker container with no network, read-only root, dropped capabilities"
+    execution_isolation: str = (
+        "Docker container with no network, read-only root, and dropped capabilities"
+    )
     scientific_caveat: str = (
         "Vina scores rank poses under a simplified scoring function. They are not measured "
         "binding free energies, experimental affinity, efficacy, or proof of target engagement."
