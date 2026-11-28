@@ -197,7 +197,7 @@ def test_approval_cannot_be_replayed_for_modified_payload() -> None:
 
 def test_executor_rejects_expired_approval() -> None:
     request = make_request()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     approval = make_approval(
         request,
         created_at=now - timedelta(hours=2),
