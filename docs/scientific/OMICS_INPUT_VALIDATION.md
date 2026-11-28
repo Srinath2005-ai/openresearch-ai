@@ -24,13 +24,26 @@ Do not infer the data scale from the observed values. Integer-looking normalized
 
 The validator checks a unique, nonempty sample header; unique feature IDs; row widths; finite numeric cells; missing values; scale constraints; and a configurable upper bound on numeric cells. It processes one row at a time and returns a summary instead of a dense matrix.
 
+For larger files, use the streaming API and pass an open text stream. The file should be opened with UTF-8 decoding and `newline=""` so the CSV parser can handle record boundaries correctly:
+
+    from pathlib import Path
+    from openresearch.validation.omics import validate_expression_matrix_stream
+
+    with Path("counts.tsv").open("r", encoding="utf-8", newline="") as handle:
+        summary = validate_expression_matrix_stream(
+            handle,
+            value_kind="integer_counts",
+        )
+
+The streaming function consumes the iterable once and does not retain the matrix values. It does retain feature identifiers for duplicate detection and sample identifiers for the column summary, so memory still grows with the number of features and samples. The text-string convenience function remains useful for small inputs but holds the full source string in memory.
+
 ## Sample metadata
 
-Use `validate_sample_metadata` to validate sample identifiers and required design variables against the expression matrix's sample IDs. The row order may differ, but the identifier sets must match exactly. Specify essential columns (for example, condition and batch) as required so missing values are not silently accepted.
+Use `validate_sample_metadata` to validate sample identifiers and required design variables against the expression matrix's sample IDs. The row order may differ, but the identifier sets must match exactly. Specify essential columns (for example, condition and batch) as required so missing values are not silently accepted. For large metadata files, use `validate_sample_metadata_stream` with an open text stream and the same UTF-8/newline settings.
 
 ## Current boundaries
 
-- Inputs are decoded text and held in memory; this is not a streaming parser for huge matrices.
+- The text-string convenience functions hold their input string in memory. Streaming functions consume one row at a time, but retain IDs for duplicate and sample-alignment checks.
 - Feature identifiers are checked for presence and uniqueness, not resolved to a genome annotation release.
 - No automatic matrix transposition, missing-value imputation, normalization, batch correction, covariate selection, or differential-expression testing is performed.
 - The validator cannot judge whether the cohort, tissue, contrasts, covariates, or statistical design are scientifically appropriate.
