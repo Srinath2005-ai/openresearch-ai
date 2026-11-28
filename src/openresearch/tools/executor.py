@@ -7,7 +7,7 @@ untrusted or resource-intensive tools are enabled.
 """
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime
 from time import perf_counter
 from uuid import UUID, uuid4
 
