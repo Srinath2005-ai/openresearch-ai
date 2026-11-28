@@ -42,6 +42,7 @@ class StubModel:
 
 def request_api(app, method: str, path: str, payload: dict | None = None):
     """Make an in-process ASGI request without Starlette's deprecated TestClient."""
+
     async def send_request():
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(
