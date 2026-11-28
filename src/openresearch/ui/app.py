@@ -234,9 +234,7 @@ with st.sidebar:
     st.divider()
     st.checkbox("Speak assistant replies", key="speak_replies", value=True)
     if not health["voice_configured"]:
-        st.caption(
-            "Voice needs a compatible speech endpoint. Text chat remains available."
-        )
+        st.caption("Voice needs a compatible speech endpoint. Text chat remains available.")
 
 cases_response = api_request("GET", "/api/v1/research/cases")
 cases = cases_response.json() if cases_response is not None else []
@@ -268,9 +266,7 @@ with st.sidebar:
                     "discipline": new_discipline.strip() or None,
                     "context": new_context.strip() or None,
                     "constraints": [
-                        value.strip()
-                        for value in new_constraints.splitlines()
-                        if value.strip()
+                        value.strip() for value in new_constraints.splitlines() if value.strip()
                     ],
                 },
             )
