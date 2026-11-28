@@ -89,7 +89,7 @@ def test_alphafold_download_saves_checksum_and_rejects_missing_format(tmp_path) 
     with pytest.raises(ProteinStructureError, match="did not provide"):
         run(
             client.download_prediction(
-                prediction.model_copy(update={"cif_url": None}),
+                prediction.model_copy(update={"mmcif_url": None}),
                 format="cif",
                 destination_root=tmp_path,
             )
