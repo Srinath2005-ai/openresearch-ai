@@ -309,9 +309,7 @@ def create_app(
                         f"Research question: {case.question}",
                         f"Discipline: {case.discipline or 'not specified'}",
                         f"Context: {case.context or 'not supplied'}",
-                        (
-                            f"Constraints: {', '.join(case.constraints) or 'none supplied'}"
-                        ),
+                        f"Constraints: {', '.join(case.constraints) or 'none supplied'}",
                         "",
                         "Saved evidence records (claim paraphrases; not independently verified facts):",
                     ]
@@ -365,20 +363,18 @@ def create_app(
                             f"status={research_run.status}"
                         )
                         for step in research_run.steps[:10]:
-                            context_lines.append(
-                                (
-                                    f"  - {step.title}; "
-                                    f"operation={step.execution_operation or 'planning-only'}; "
-                                    f"status={step.status}; approval={step.approval_status}"
-                                )
+                            step_operation = step.execution_operation or "planning-only"
+                            step_summary = (
+                                f"  - {step.title}; operation={step_operation}; "
+                                f"status={step.status}; approval={step.approval_status}"
                             )
+                            context_lines.append(step_summary)
                             if step.output_manifest:
-                                context_lines.append(
-                                    (
-                                        "    Recorded output manifest: "
-                                        f"{str(step.output_manifest)[:1_000]}"
-                                    )
+                                output_summary = (
+                                    "    Recorded output manifest: "
+                                    + str(step.output_manifest)[:1_000]
                                 )
+                                context_lines.append(output_summary)
                         artifacts = app.state.execution_store.list_artifacts(
                             research_run.run_id
                         )
