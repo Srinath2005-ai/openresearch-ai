@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from openresearch.contracts.research import ResearchPlan, ResearchRequest
+from openresearch.contracts.research import ExecutionOperation, ResearchPlan, ResearchRequest
 
 RunStatus = Literal[
     "draft", "awaiting_approval", "approved", "running", "completed", "failed", "cancelled"
@@ -55,6 +55,7 @@ class ResearchStepRecord(BaseModel):
     status: StepStatus = "pending"
     approval_status: ApprovalStatus = "not_required"
     approval_reason: str | None = Field(default=None, max_length=1_000)
+    execution_operation: ExecutionOperation | None = None
     input_manifest: dict = Field(default_factory=dict)
     output_manifest: dict = Field(default_factory=dict)
     error_message: str | None = Field(default=None, max_length=4_000)
