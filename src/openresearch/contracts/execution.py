@@ -16,9 +16,17 @@ StepStatus = Literal[
 ]
 ApprovalStatus = Literal["not_required", "pending", "approved", "rejected"]
 ArtifactKind = Literal[
-    "literature_search", "dataset", "expression_matrix", "differential_expression",
-    "pathway_enrichment", "protein_sequence", "protein_structure", "docking_result",
-    "figure", "report", "other",
+    "literature_search",
+    "dataset",
+    "expression_matrix",
+    "differential_expression",
+    "pathway_enrichment",
+    "protein_sequence",
+    "protein_structure",
+    "docking_result",
+    "figure",
+    "report",
+    "other",
 ]
 MessageRole = Literal["user", "assistant"]
 
