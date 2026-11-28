@@ -55,7 +55,7 @@ def request_api(app, method: str, path: str, payload: dict | None = None):
 
 
 def test_health_reports_model_and_execution_readiness() -> None:
-    app = create_app(planner=ResearchPlanner(StubModel()))
+    app = create_app(planner=ResearchPlanner(StubModel()), load_from_environment=False)
 
     response = request_api(app, "GET", "/health")
 
@@ -65,6 +65,7 @@ def test_health_reports_model_and_execution_readiness() -> None:
         "llm_configured": True,
         "evidence_ledger_enabled": True,
         "pubmed_search_enabled": True,
+        "voice_configured": False,
         "scientific_execution_enabled": False,
     }
 
