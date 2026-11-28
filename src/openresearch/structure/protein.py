@@ -129,9 +129,7 @@ class ProteinStructureClient:
                 timeout=self._timeout_seconds,
                 transport=self._transport,
             ) as client:
-                response = await client.get(
-                    f"https://rest.uniprot.org/uniprotkb/{normalized}.json"
-                )
+                response = await client.get(f"https://rest.uniprot.org/uniprotkb/{normalized}.json")
                 response.raise_for_status()
                 item = response.json()
         except httpx.TimeoutException as exc:
