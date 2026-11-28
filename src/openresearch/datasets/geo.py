@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import os
 import re
@@ -47,7 +48,7 @@ class GeoClient:
         self._minimum_request_interval = minimum_request_interval
         self._transport = transport
         self._last_request_at = 0.0
-        self._rate_lock = __import__("asyncio").Lock()
+        self._rate_lock = asyncio.Lock()
 
     @classmethod
     def from_env(cls) -> GeoClient:
@@ -61,8 +62,6 @@ class GeoClient:
         )
 
     async def _wait_rate_limit(self) -> None:
-        import asyncio
-
         async with self._rate_lock:
             elapsed = time.monotonic() - self._last_request_at
             wait = self._minimum_request_interval - elapsed
