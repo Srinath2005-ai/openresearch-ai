@@ -110,6 +110,16 @@ def test_executor_rejects_strict_input_type_mismatch() -> None:
     assert record.error_codes == ["INVALID_TOOL_INPUT"]
 
 
+def test_executor_rejects_non_finite_json_number_before_execution() -> None:
+    result, record = make_executor(ExampleTool()).execute(
+        make_request({"value": float("nan")})
+    )
+
+    assert result.status == ToolStatus.FAILED
+    assert result.errors[0].code == "INVALID_REQUEST_PAYLOAD"
+    assert record.request_sha256 is None
+
+
 def test_executor_enforces_request_bound_approval() -> None:
     request = make_request()
     executor = make_executor(ExampleTool(requires_approval=True))
