@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import mimetypes
 import re
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -126,6 +127,7 @@ class ArtifactWorkspace:
             size_bytes=resolved.stat().st_size,
             sha256=digest,
             provenance=provenance or {},
+            created_at=datetime.now(UTC),
         )
         return execution_store.add_artifact(record)
 
