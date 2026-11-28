@@ -63,6 +63,7 @@ def test_health_reports_model_and_execution_readiness() -> None:
     assert response.json() == {
         "status": "ok",
         "llm_configured": True,
+        "evidence_ledger_enabled": True,
         "scientific_execution_enabled": False,
     }
 
