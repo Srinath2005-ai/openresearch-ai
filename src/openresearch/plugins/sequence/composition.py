@@ -64,9 +64,7 @@ class ProteinCompositionOutput(StrictContract):
     limitations: list[str] = Field(default_factory=list)
 
 
-class ProteinCompositionTool(
-    ScientificTool[ProteinCompositionInput, ProteinCompositionOutput]
-):
+class ProteinCompositionTool(ScientificTool[ProteinCompositionInput, ProteinCompositionOutput]):
     """Calculate canonical-residue counts, fractions, and estimated peptide mass."""
 
     @property
@@ -95,10 +93,10 @@ class ProteinCompositionTool(
         counts = {residue: sequence.count(residue) for residue in _CANONICAL_RESIDUES}
         counts = {residue: count for residue, count in counts.items() if count > 0}
         fractions = {residue: count / length for residue, count in counts.items()}
-        mass = sum(
-            _RESIDUE_MASS_DA[residue] * count
-            for residue, count in counts.items()
-        ) + _WATER_MASS_DA
+        mass = (
+            sum(_RESIDUE_MASS_DA[residue] * count for residue, count in counts.items())
+            + _WATER_MASS_DA
+        )
 
         return ProteinCompositionOutput(
             sequence_id=inputs.sequence_id,
