@@ -144,9 +144,7 @@ class SQLiteExecutionStore:
                 row["name"] for row in connection.execute("PRAGMA table_info(research_steps)")
             }
             if "execution_operation" not in step_columns:
-                connection.execute(
-                    "ALTER TABLE research_steps ADD COLUMN execution_operation TEXT"
-                )
+                connection.execute("ALTER TABLE research_steps ADD COLUMN execution_operation TEXT")
 
     @staticmethod
     def _event(
@@ -663,7 +661,9 @@ class SQLiteExecutionStore:
                 (
                     str(record.conversation_id),
                     str(record.research_id) if record.research_id else None,
-                    record.title, now.isoformat(), now.isoformat(),
+                    record.title,
+                    now.isoformat(),
+                    now.isoformat(),
                 ),
             )
         return record
@@ -729,8 +729,12 @@ class SQLiteExecutionStore:
                 ) VALUES (?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    str(record.message_id), str(conversation_id), role,
-                    content, modality, record.created_at.isoformat(),
+                    str(record.message_id),
+                    str(conversation_id),
+                    role,
+                    content,
+                    modality,
+                    record.created_at.isoformat(),
                 ),
             )
             connection.execute(
