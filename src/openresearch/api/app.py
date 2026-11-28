@@ -14,14 +14,6 @@ from openresearch.agents.conversation import ResearchConversationAgent
 from openresearch.agents.research_planner import ResearchPlanner
 from openresearch.contracts.analysis import PathwayEnrichmentRequest
 from openresearch.contracts.docking import DockingRequest
-from openresearch.contracts.execution import (
-    ApprovalRequest,
-    ConversationCreate,
-    ConversationMessageInput,
-    ResearchRunInput,
-    ResearchRunRecord,
-    SpeechRequest,
-)
 from openresearch.contracts.evidence import (
     EvidenceInput,
     EvidenceRecord,
@@ -32,6 +24,14 @@ from openresearch.contracts.evidence import (
     ReviewStatus,
     SourceInput,
     SourceRecord,
+)
+from openresearch.contracts.execution import (
+    ApprovalRequest,
+    ConversationCreate,
+    ConversationMessageInput,
+    ResearchRunInput,
+    ResearchRunRecord,
+    SpeechRequest,
 )
 from openresearch.contracts.literature import PubMedAbstract, PubMedSearchResponse
 from openresearch.contracts.research import ResearchPlan, ResearchRequest
