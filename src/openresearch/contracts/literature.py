@@ -34,7 +34,7 @@ class PubMedAbstract(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    pmid: str = Field(pattern=r"^\\d{1,12}$")
+    pmid: str = Field(pattern=r"^\d{1,12}$")
     title: str
     abstract: str = Field(min_length=1, max_length=30_000)
     authors: list[str] = Field(default_factory=list)
