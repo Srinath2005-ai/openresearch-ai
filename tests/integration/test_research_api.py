@@ -56,7 +56,7 @@ def test_plan_endpoint_returns_structured_plan_without_tool_execution() -> None:
 
 
 def test_plan_endpoint_fails_clearly_when_model_is_not_configured() -> None:
-    client = TestClient(create_app())
+    client = TestClient(create_app(load_from_environment=False))
 
     response = client.post(
         "/api/v1/research/plans",
