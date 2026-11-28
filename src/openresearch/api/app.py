@@ -545,6 +545,366 @@ def create_app(
             ) from exc
 
     @app.post(
+        "/api/v1/research/runs/{run_id}/steps/{step_id}/analysis/differential-expression"
+    )
+    async def execute_differential_expression(
+        run_id: UUID,
+        step_id: UUID,
+        counts_file: UploadFile = File(...),
+        metadata_file: UploadFile = File(...),
+        condition_column: str = Form(...),
+        tested_level: str = Form(...),
+        reference_level: str = Form(...),
+        alpha: float = Form(default=0.05),
+        n_cpus: int = Form(default=2),
+    ):
+        """Run PyDESeq2 from user-supplied raw integer counts and sample metadata."""
+        try:
+            app.state.execution_store.start_step(run_id, step_id)
+        except WorkflowNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except WorkflowConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        try:
+            counts_bytes = await counts_file.read(100 * 1024 * 1024 + 1)
+            metadata_bytes = await metadata_file.read(20 * 1024 * 1024 + 1)
+            counts_path, counts_sha, counts_size = app.state.artifact_workspace.save_upload(
+                run_id,
+                counts_file.filename or "counts.tsv",
+                counts_bytes,
+                max_bytes=100 * 1024 * 1024,
+                step_id=step_id,
+            )
+            metadata_path, metadata_sha, metadata_size = app.state.artifact_workspace.save_upload(
+                run_id,
+                metadata_file.filename or "sample_metadata.tsv",
+                metadata_bytes,
+                max_bytes=20 * 1024 * 1024,
+                step_id=step_id,
+            )
+            counts_artifact = app.state.artifact_workspace.register_file(
+                app.state.execution_store,
+                run_id=run_id,
+                step_id=step_id,
+                kind="expression_matrix",
+                path=counts_path,
+                provenance={"sha256": counts_sha, "uploaded_size_bytes": counts_size},
+            )
+            metadata_artifact = app.state.artifact_workspace.register_file(
+                app.state.execution_store,
+                run_id=run_id,
+                step_id=step_id,
+                kind="other",
+                path=metadata_path,
+                provenance={"sha256": metadata_sha, "uploaded_size_bytes": metadata_size},
+            )
+            output_dir = app.state.artifact_workspace.step_outputs_directory(run_id, step_id)
+            result = await run_in_threadpool(
+                run_deseq2,
+                counts_path,
+                metadata_path,
+                condition_column=condition_column,
+                tested_level=tested_level,
+                reference_level=reference_level,
+                output_dir=output_dir,
+                alpha=alpha,
+                n_cpus=n_cpus,
+            )
+            result_artifact = app.state.artifact_workspace.register_file(
+                app.state.execution_store,
+                run_id=run_id,
+                step_id=step_id,
+                kind="differential_expression",
+                path=result["results_path"],
+                provenance={
+                    "method": result["method"],
+                    "condition_column": condition_column,
+                    "tested_level": tested_level,
+                    "reference_level": reference_level,
+                    "alpha": alpha,
+                    "input_counts_sha256": counts_artifact.sha256,
+                    "metadata_sha256": metadata_artifact.sha256,
+                    "design_formula": result["design_formula"],
+                },
+            )
+            figure_artifact = None
+            if result.get("volcano_plot_path"):
+                figure_artifact = app.state.artifact_workspace.register_file(
+                    app.state.execution_store,
+                    run_id=run_id,
+                    step_id=step_id,
+                    kind="figure",
+                    path=result["volcano_plot_path"],
+                    provenance={"method": result["method"], "figure_type": "volcano_plot"},
+                )
+            app.state.execution_store.complete_step(
+                run_id,
+                step_id,
+                {
+                    "method": result["method"],
+                    "sample_count": result["sample_count"],
+                    "gene_count_tested": result["gene_count_tested"],
+                    "significant_gene_count": result["significant_gene_count"],
+                    "alpha": alpha,
+                    "counts_artifact_id": str(counts_artifact.artifact_id),
+                    "metadata_artifact_id": str(metadata_artifact.artifact_id),
+                    "results_artifact_id": str(result_artifact.artifact_id),
+                    "figure_artifact_id": (
+                        str(figure_artifact.artifact_id) if figure_artifact else None
+                    ),
+                    "limitations": result["limitations"],
+                },
+            )
+            return {
+                "analysis": result,
+                "artifacts": {
+                    "counts": counts_artifact,
+                    "metadata": metadata_artifact,
+                    "results": result_artifact,
+                    "figure": figure_artifact,
+                },
+            }
+        except OmicsDependencyError as exc:
+            app.state.execution_store.fail_step(run_id, step_id, str(exc))
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except OmicsInputError as exc:
+            app.state.execution_store.fail_step(run_id, step_id, str(exc))
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except ValueError as exc:
+            app.state.execution_store.fail_step(run_id, step_id, str(exc))
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            app.state.execution_store.fail_step(run_id, step_id, str(exc))
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+        except Exception as exc:
+            app.state.execution_store.fail_step(run_id, step_id, str(exc))
+            raise HTTPException(
+                status_code=500,
+                detail="Differential expression or artifact registration failed",
+            ) from exc
+
+    @app.post(
+        "/api/v1/research/runs/{run_id}/steps/{step_id}/analysis/pathways"
+    )
+    async def execute_pathway_enrichment(
+        run_id: UUID,
+        step_id: UUID,
+        request: PathwayEnrichmentRequest,
+    ):
+        """Run Enrichr only after explicit approval to transmit the gene list externally."""
+        if not request.external_service_approved:
+            raise HTTPException(
+                status_code=403,
+                detail="Explicit approval is required before sending gene identifiers to Enrichr.",
+            )
+        try:
+            app.state.execution_store.start_step(run_id, step_id)
+        except WorkflowNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except WorkflowConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        try:
+            output_dir = app.state.artifact_workspace.step_outputs_directory(run_id, step_id)
+            genes_path, genes_sha, _ = app.state.artifact_workspace.save_upload(
+                run_id,
+                "approved_gene_list.txt",
+                ("\n".join(request.genes) + "\n").encode("utf-8"),
+                max_bytes=1_000_000,
+                preferred_name="approved_gene_list.txt",
+                step_id=step_id,
+            )
+            gene_list_artifact = app.state.artifact_workspace.register_file(
+                app.state.execution_store,
+                run_id=run_id,
+                step_id=step_id,
+                kind="other",
+                path=genes_path,
+                provenance={
+                    "sha256": genes_sha,
+                    "external_service": "Enrichr",
+                    "user_approved_external_transfer": True,
+                },
+            )
+            result = await run_in_threadpool(
+                run_enrichr,
+                request.genes,
+                gene_set_library=request.gene_set_library,
+                output_dir=output_dir,
+                external_service_approved=request.external_service_approved,
+                background_genes=request.background_genes,
+                cutoff=request.cutoff,
+            )
+            result_artifact = app.state.artifact_workspace.register_file(
+                app.state.execution_store,
+                run_id=run_id,
+                step_id=step_id,
+                kind="pathway_enrichment",
+                path=result["results_path"],
+                provenance={
+                    "method": result["method"],
+                    "gene_set_library": request.gene_set_library,
+                    "gene_list_sha256": gene_list_artifact.sha256,
+                    "external_service": "Enrichr",
+                    "cutoff": request.cutoff,
+                },
+            )
+            app.state.execution_store.complete_step(
+                run_id,
+                step_id,
+                {
+                    "gene_set_library": request.gene_set_library,
+                    "input_gene_count": result["input_gene_count"],
+                    "enriched_term_count": result["enriched_term_count"],
+                    "result_artifact_id": str(result_artifact.artifact_id),
+                    "external_service_used": True,
+                    "limitations": result["limitations"],
+                },
+            )
+            return {
+                "analysis": result,
+                "gene_list_artifact": gene_list_artifact,
+                "result_artifact": result_artifact,
+            }
+        except PathwayDependencyError as exc:
+            app.state.execution_store.fail_step(run_id, step_id, str(exc))
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except (PathwayAnalysisError, PermissionError, ValueError) as exc:
+            app.state.execution_store.fail_step(run_id, step_id, str(exc))
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except Exception as exc:
+            app.state.execution_store.fail_step(run_id, step_id, str(exc))
+            raise HTTPException(status_code=502, detail="Pathway enrichment failed") from exc
+
+    @app.post(
+        "/api/v1/research/runs/{run_id}/steps/{step_id}/docking/vina"
+    )
+    async def execute_vina_docking(
+        run_id: UUID,
+        step_id: UUID,
+        request_json: str = Form(...),
+        receptor_file: UploadFile = File(...),
+        ligand_file: UploadFile = File(...),
+    ):
+        """Execute Vina in an isolated pinned Docker image after step approval."""
+        try:
+            docking_request = DockingRequest.model_validate_json(request_json)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if Path(receptor_file.filename or "").suffix.lower() != ".pdbqt":
+            raise HTTPException(status_code=422, detail="Receptor file must use .pdbqt format")
+        if Path(ligand_file.filename or "").suffix.lower() != ".pdbqt":
+            raise HTTPException(status_code=422, detail="Ligand file must use .pdbqt format")
+        if receptor_file.filename == ligand_file.filename:
+            raise HTTPException(status_code=422, detail="Receptor and ligand must be different files")
+        try:
+            executor = AutoDockVinaDockerExecutor()
+        except DockingConfigurationError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        try:
+            app.state.execution_store.start_step(run_id, step_id)
+        except WorkflowNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except WorkflowConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        try:
+            receptor_bytes = await receptor_file.read(100 * 1024 * 1024 + 1)
+            ligand_bytes = await ligand_file.read(100 * 1024 * 1024 + 1)
+            input_dir = app.state.artifact_workspace.step_inputs_directory(run_id, step_id)
+            receptor_path, _, _ = app.state.artifact_workspace.save_upload(
+                run_id,
+                receptor_file.filename or docking_request.receptor_filename,
+                receptor_bytes,
+                max_bytes=100 * 1024 * 1024,
+                preferred_name=docking_request.receptor_filename,
+                step_id=step_id,
+            )
+            ligand_path, _, _ = app.state.artifact_workspace.save_upload(
+                run_id,
+                ligand_file.filename or docking_request.ligand_filename,
+                ligand_bytes,
+                max_bytes=100 * 1024 * 1024,
+                preferred_name=docking_request.ligand_filename,
+                step_id=step_id,
+            )
+            receptor_artifact = app.state.artifact_workspace.register_file(
+                app.state.execution_store,
+                run_id=run_id,
+                step_id=step_id,
+                kind="protein_structure",
+                path=receptor_path,
+                provenance={"role": "receptor", "format": "PDBQT"},
+            )
+            ligand_artifact = app.state.artifact_workspace.register_file(
+                app.state.execution_store,
+                run_id=run_id,
+                step_id=step_id,
+                kind="other",
+                path=ligand_path,
+                provenance={"role": "ligand", "format": "PDBQT"},
+            )
+            output_dir = app.state.artifact_workspace.step_outputs_directory(run_id, step_id)
+            result = await run_in_threadpool(
+                executor.run,
+                docking_request,
+                input_dir=input_dir,
+                output_dir=output_dir,
+            )
+            pose_artifact = app.state.artifact_workspace.register_file(
+                app.state.execution_store,
+                run_id=run_id,
+                step_id=step_id,
+                kind="docking_result",
+                path=output_dir / result.output_filename,
+                provenance={
+                    "method": result.method,
+                    "container_image": result.container_image,
+                    "receptor_sha256": receptor_artifact.sha256,
+                    "ligand_sha256": ligand_artifact.sha256,
+                    "justification": docking_request.justification,
+                    "score_interpretation": result.scientific_caveat,
+                },
+            )
+            log_artifact = None
+            log_path = output_dir / result.log_filename
+            if log_path.is_file():
+                log_artifact = app.state.artifact_workspace.register_file(
+                    app.state.execution_store,
+                    run_id=run_id,
+                    step_id=step_id,
+                    kind="other",
+                    path=log_path,
+                    provenance={"method": result.method, "log": True},
+                )
+            app.state.execution_store.complete_step(
+                run_id,
+                step_id,
+                {
+                    "best_vina_score_kcal_mol": result.best_affinity_kcal_mol,
+                    "pose_artifact_id": str(pose_artifact.artifact_id),
+                    "log_artifact_id": str(log_artifact.artifact_id) if log_artifact else None,
+                    "elapsed_seconds": result.elapsed_seconds,
+                    "container_image": result.container_image,
+                    "scientific_caveat": result.scientific_caveat,
+                },
+            )
+            return {
+                "result": result,
+                "receptor_artifact": receptor_artifact,
+                "ligand_artifact": ligand_artifact,
+                "pose_artifact": pose_artifact,
+                "log_artifact": log_artifact,
+            }
+        except ValueError as exc:
+            app.state.execution_store.fail_step(run_id, step_id, str(exc))
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except DockingExecutionError as exc:
+            app.state.execution_store.fail_step(run_id, step_id, str(exc))
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+        except Exception as exc:
+            app.state.execution_store.fail_step(run_id, step_id, str(exc))
+            raise HTTPException(status_code=500, detail="Docking execution failed") from exc
+
+    @app.post(
         "/api/v1/research/cases",
         response_model=ResearchCaseRecord,
         status_code=201,
