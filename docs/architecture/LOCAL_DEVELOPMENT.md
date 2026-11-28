@@ -1,6 +1,6 @@
 # Local Development and Runtime Guide
 
-**Current scope:** local research request intake, structured plan generation, research-case persistence, and manually curated evidence records.
+**Current scope:** local research request intake, structured plan generation, PubMed metadata search, research-case persistence, and manually curated evidence records.
 
 ## Requirements
 
@@ -30,7 +30,7 @@ Example:
     export OPENRESEARCH_LLM_MODEL="<your-served-model-name>"
     export OPENRESEARCH_LLM_API_KEY=""
 
-The application reads environment variables; it does not automatically load a .env file. Never place real credentials in tracked files.
+The application reads environment variables; it does not automatically load a .env file. Never place real credentials in tracked files.\n\n## Configure PubMed metadata search\n\nPubMed search uses NCBI E-utilities ESearch and ESummary. No API key is required for light use. Optional configuration:\n\n- OPENRESEARCH_NCBI_EMAIL: contact email sent with E-utilities requests.\n- OPENRESEARCH_NCBI_API_KEY: NCBI API key, if you have one.\n\nThe client serializes requests and spaces them by at least 0.34 seconds in this single-worker local prototype. The in-process throttle is not shared across multiple application workers. Search results contain bibliographic metadata only; they are candidates and are not saved until the user explicitly selects Save source. We do not retrieve abstracts or full text, and do not infer license or reuse rights.
 
 ## Configure local persistence
 
@@ -64,7 +64,7 @@ Streamlit prints the local browser URL when it starts.
 
 ## Current API capabilities
 
-- `POST /api/v1/research/plans`: validate a question and request a structured proposed plan from the configured model.
+- `POST /api/v1/research/plans`: validate a question and request a structured proposed plan from the configured model.\n- `GET /api/v1/literature/pubmed/search?query=...&limit=20`: search PubMed metadata; limit is 1–50 and results are not saved automatically.
 - `POST /api/v1/research/cases` and `GET /api/v1/research/cases`: create/list persistent research cases.
 - `POST /api/v1/research/sources` and `GET /api/v1/research/sources`: register/list bibliographic source metadata.
 - `POST /api/v1/research/evidence` and `GET /api/v1/research/evidence`: create/list paraphrased claims linked to a research case and source. Evidence can be filtered by research ID, source ID, and review status.
@@ -75,7 +75,7 @@ Streamlit prints the local browser URL when it starts.
 ## Evidence-ledger rules
 
 - Register a DOI, PMID, or URL as the stable source identifier.
-- Source registration stores supplied metadata only. It does not query Crossref, PubMed, publisher sites, or repositories.
+- Source registration stores supplied metadata only. PubMed metadata search is available, but it does not download source content or verify full-text availability or reuse rights. Crossref and other scholarly APIs are not integrated.
 - Write claims as paraphrases and provide a precise locator (for example, abstract, section, figure, table, or page).
 - The assessment level is provisional and requires an assessment basis whenever it is assigned.
 - New claims start as `unreviewed`. Review decisions are recorded in an append-only history.
