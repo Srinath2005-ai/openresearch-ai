@@ -82,6 +82,7 @@ class SQLiteExecutionStore:
                     title TEXT NOT NULL,
                     objective TEXT NOT NULL,
                     method TEXT NOT NULL,
+                    execution_operation TEXT,
                     status TEXT NOT NULL,
                     approval_status TEXT NOT NULL,
                     approval_reason TEXT,
@@ -139,6 +140,13 @@ class SQLiteExecutionStore:
                     ON conversation_messages(conversation_id, created_at);
                 """
             )
+            step_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(research_steps)")
+            }
+            if "execution_operation" not in step_columns:
+                connection.execute(
+                    "ALTER TABLE research_steps ADD COLUMN execution_operation TEXT"
+                )
 
     @staticmethod
     def _event(
@@ -199,6 +207,7 @@ class SQLiteExecutionStore:
                     status="awaiting_approval" if gated else "pending",
                     approval_status="pending" if gated else "not_required",
                     approval_reason=proposed.approval_reason,
+                    execution_operation=proposed.execution_operation,
                     created_at=now,
                 )
             )
@@ -231,9 +240,10 @@ class SQLiteExecutionStore:
                     """
                     INSERT INTO research_steps (
                         step_id, run_id, ordinal, step_key, title, objective, method,
-                        status, approval_status, approval_reason, input_manifest_json,
-                        output_manifest_json, error_message, started_at, finished_at, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        execution_operation, status, approval_status, approval_reason,
+                        input_manifest_json, output_manifest_json, error_message,
+                        started_at, finished_at, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         str(step.step_id),
@@ -243,6 +253,7 @@ class SQLiteExecutionStore:
                         step.title,
                         step.objective,
                         step.method,
+                        step.execution_operation,
                         step.status,
                         step.approval_status,
                         step.approval_reason,
@@ -451,8 +462,14 @@ class SQLiteExecutionStore:
             ).fetchall()
         return [self._artifact_from_row(row) for row in rows]
 
-    def start_step(self, run_id: UUID, step_id: UUID) -> ResearchRunRecord:
-        """Mark one approved/pending step as running and append a start event."""
+    def start_step(
+        self,
+        run_id: UUID,
+        step_id: UUID,
+        *,
+        expected_operation: str | None = None,
+    ) -> ResearchRunRecord:
+        """Start a step only when its persisted operation matches the calling executor."""
         now = _now()
         with self._connect() as connection:
             run = self._get_run_row(connection, run_id)
@@ -462,6 +479,15 @@ class SQLiteExecutionStore:
             ).fetchone()
             if step is None:
                 raise WorkflowNotFoundError(f"Step {step_id} does not exist in run {run_id}")
+            stored_operation = step["execution_operation"]
+            if stored_operation is not None and expected_operation != stored_operation:
+                raise WorkflowConflictError(
+                    "The approved step is bound to a different scientific operation"
+                )
+            if expected_operation is not None and stored_operation != expected_operation:
+                raise WorkflowConflictError(
+                    "This research step was not created for the requested scientific operation"
+                )
             if run["status"] in {"completed", "failed", "cancelled"}:
                 raise WorkflowConflictError(f"Cannot start a step in a {run['status']} run")
             if run["status"] == "awaiting_approval":
@@ -484,7 +510,12 @@ class SQLiteExecutionStore:
             )
             self._insert_event(
                 connection,
-                self._event(run_id, "step_started", step_id=step_id),
+                self._event(
+                    run_id,
+                    "step_started",
+                    step_id=step_id,
+                    detail={"execution_operation": stored_operation},
+                ),
             )
         return self.get_run(run_id)
 
