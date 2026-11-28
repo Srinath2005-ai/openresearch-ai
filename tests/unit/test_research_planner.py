@@ -19,7 +19,9 @@ class StubModel:
         response_model: type[ResearchPlan],
     ) -> ResearchPlan:
         assert "Do not claim that any search" in system_prompt
-        assert "json_schema" not in system_prompt
+        assert "Required JSON schema" in system_prompt
+        assert '"summary"' in system_prompt
+        assert '"steps"' in system_prompt
         assert "Investigate this test question carefully." in user_prompt
         assert "Required JSON schema" not in user_prompt
         return response_model.model_validate(
