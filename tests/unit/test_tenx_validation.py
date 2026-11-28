@@ -15,7 +15,11 @@ MATRIX = (
     "2 1 5\n"
     "3 2 7\n"
 )
-FEATURES = "ENSG1\tOSMR\tGene Expression\nENSG2\tLIFR\tGene Expression\nENSG3\tCD3\tAntibody Capture\n"
+FEATURES = """\
+ENSG1\tOSMR\tGene Expression
+ENSG2\tLIFR\tGene Expression
+ENSG3\tCD3\tAntibody Capture
+"""
 BARCODES = "AAAC-1\nAAAG-1\n"
 
 
