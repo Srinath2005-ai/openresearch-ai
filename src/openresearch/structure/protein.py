@@ -72,9 +72,7 @@ class ProteinStructureClient:
                         "query": query,
                         "format": "json",
                         "size": str(limit),
-                        "fields": (
-                            "accession,protein_name,gene_names,organism_name,sequence"
-                        ),
+                        "fields": "accession,protein_name,gene_names,organism_name,sequence",
                     },
                 )
                 response.raise_for_status()
@@ -98,8 +96,7 @@ class ProteinStructureClient:
                 if not protein_name:
                     submitted = description.get("submissionNames", [])
                     protein_name = (
-                        submitted[0].get("fullName", {}).get("value")
-                        if submitted else accession
+                        submitted[0].get("fullName", {}).get("value") if submitted else accession
                     )
                 genes = item.get("genes", [])
                 gene_value = None
