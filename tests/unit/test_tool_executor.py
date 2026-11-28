@@ -6,10 +6,17 @@ from openresearch.contracts.digests import canonical_json_sha256
 from openresearch.contracts.scientific import (
     ApprovalDecision,
     ApprovalState,
+    ArtifactProvenance,
+    ArtifactRef,
     ToolRequest,
     ToolStatus,
 )
-from openresearch.tools.base import ScientificTool, ToolExecutionContext, ToolSpec
+from openresearch.tools.base import (
+    ScientificTool,
+    ToolExecutionContext,
+    ToolExecutionOutput,
+    ToolSpec,
+)
 from openresearch.tools.executor import ToolExecutor
 from openresearch.tools.registry import ToolRegistry
 
@@ -22,16 +29,20 @@ class ExampleOutput(StrictContract):
     doubled: int
 
 
-class ExampleTool(ScientificTool[ExampleInput, ExampleOutput]):
+class ExampleTool(
+    ScientificTool[ExampleInput, ExampleOutput]
+):
     def __init__(
         self,
         *,
         requires_approval: bool = False,
         invalid_output: bool = False,
         raises: bool = False,
+        emit_artifact: bool = False,
     ) -> None:
         self.invalid_output = invalid_output
         self.raises = raises
+        self.emit_artifact = emit_artifact
         self._spec = ToolSpec(
             tool_id="test.math.double",
             version="1.0.0",
@@ -50,13 +61,30 @@ class ExampleTool(ScientificTool[ExampleInput, ExampleOutput]):
         self,
         inputs: ExampleInput,
         context: ToolExecutionContext,
-    ) -> ExampleOutput:
+    ) -> ExampleOutput | ToolExecutionOutput[ExampleOutput]:
         del context
         if self.raises:
             raise RuntimeError("sensitive internal exception details")
         if self.invalid_output:
             return {"wrong": "shape"}  # type: ignore[return-value]
-        return ExampleOutput(doubled=inputs.value * 2)
+        output = ExampleOutput(doubled=inputs.value * 2)
+        if self.emit_artifact:
+            artifact = ArtifactRef(
+                artifact_id="output-1",
+                uri="artifact://project-1/result.json",
+                sha256="b" * 64,
+                created_at=datetime.now(timezone.utc),
+                provenance=ArtifactProvenance(
+                    producer_tool_id="test.math.double",
+                    producer_tool_version="1.0.0",
+                ),
+            )
+            return ToolExecutionOutput(
+                data=output,
+                artifacts=(artifact,),
+                warnings=("This is an integration-test warning",),
+            )
+        return output
 
 
 def make_request(inputs: dict | None = None) -> ToolRequest:
@@ -98,6 +126,16 @@ def test_executor_returns_typed_success_and_provenance_record() -> None:
     assert record.request_sha256 == canonical_json_sha256(request)
     assert len(record.input_sha256) == 64
     assert record.input_artifact_ids == []
+
+
+def test_executor_propagates_output_artifacts_and_warnings() -> None:
+    result, record = make_executor(ExampleTool(emit_artifact=True)).execute(make_request())
+
+    assert result.status == ToolStatus.SUCCEEDED
+    assert result.output == {"doubled": 8}
+    assert result.output_artifacts[0].artifact_id == "output-1"
+    assert result.warnings == ["This is an integration-test warning"]
+    assert record.output_artifact_ids == ["output-1"]
 
 
 def test_executor_rejects_strict_input_type_mismatch() -> None:
