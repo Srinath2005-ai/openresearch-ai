@@ -1,11 +1,14 @@
 """Base interfaces for registered scientific tools."""
 
+import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Generic, TypeVar
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from openresearch.contracts.scientific import ArtifactRef
 
 InputModel = TypeVar("InputModel", bound=BaseModel)
 OutputModel = TypeVar("OutputModel", bound=BaseModel)
@@ -24,8 +27,6 @@ class ToolSpec:
     requires_approval: bool = False
 
     def __post_init__(self) -> None:
-        import re
-
         if not re.fullmatch(r"[a-z][a-z0-9_.-]{2,199}", self.tool_id):
             raise ValueError("tool_id must be a lowercase dotted/sluggable identifier")
         if not re.fullmatch(r"\d+\.\d+\.\d+", self.version):
@@ -50,6 +51,23 @@ class ToolExecutionContext(BaseModel):
     correlation_id: UUID
 
 
+@dataclass(frozen=True, slots=True)
+class ToolExecutionOutput(Generic[OutputModel]):
+    """Typed output plus checksummed artifact references and execution warnings."""
+
+    data: OutputModel
+    artifacts: tuple[ArtifactRef, ...] = ()
+    warnings: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.data, BaseModel):
+            raise TypeError("ToolExecutionOutput.data must be a Pydantic model")
+        if any(artifact.sha256 is None for artifact in self.artifacts):
+            raise ValueError("every output artifact must include a SHA-256 checksum")
+        if any(not warning.strip() for warning in self.warnings):
+            raise ValueError("tool output warnings must not be empty")
+
+
 class ScientificTool(ABC, Generic[InputModel, OutputModel]):
     """Interface implemented by every registered scientific tool."""
 
@@ -63,5 +81,5 @@ class ScientificTool(ABC, Generic[InputModel, OutputModel]):
         self,
         inputs: InputModel,
         context: ToolExecutionContext,
-    ) -> OutputModel:
-        """Execute the tool and return a Pydantic output model."""
+    ) -> OutputModel | ToolExecutionOutput[OutputModel]:
+        """Execute the tool and return structured data, optionally with artifacts."""
