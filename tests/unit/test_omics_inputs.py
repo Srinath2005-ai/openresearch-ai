@@ -8,9 +8,7 @@ from openresearch.omics.deseq2 import OmicsInputError, read_count_matrix
 def test_reads_integer_raw_count_matrix(tmp_path) -> None:
     path = tmp_path / "counts.tsv"
     path.write_text(
-        "gene_id\tctrl_1\tctrl_2\tcase_1\tcase_2\n"
-        "ENSG1\t10\t12\t20\t22\n"
-        "ENSG2\t1\t2\t3\t4\n",
+        "gene_id\tctrl_1\tctrl_2\tcase_1\tcase_2\nENSG1\t10\t12\t20\t22\nENSG2\t1\t2\t3\t4\n",
         encoding="utf-8",
     )
 
@@ -40,9 +38,7 @@ def test_rejects_non_integer_duplicate_or_negative_counts(tmp_path, body: str) -
 def test_rejects_tpm_like_decimals(tmp_path) -> None:
     path = tmp_path / "normalized.tsv"
     path.write_text(
-        "gene_id\ts1\ts2\ts3\ts4\n"
-        "GENE1\t0.5\t2.4\t1.8\t3.1\n"
-        "GENE2\t1.2\t1.4\t1.6\t1.8\n",
+        "gene_id\ts1\ts2\ts3\ts4\nGENE1\t0.5\t2.4\t1.8\t3.1\nGENE2\t1.2\t1.4\t1.6\t1.8\n",
         encoding="utf-8",
     )
 
