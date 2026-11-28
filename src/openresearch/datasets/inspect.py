@@ -161,7 +161,10 @@ def inspect_geo_series_matrix(
         warnings.append("The table end marker was not found before the file ended.")
     if sample_titles and len(sample_titles) != sample_count:
         warnings.append(
-            f"Metadata reports {len(sample_titles)} sample titles; table has {sample_count} columns."
+            (
+                f"Metadata reports {len(sample_titles)} sample titles; "
+                f"table has {sample_count} columns."
+            )
         )
     if sample_accessions and len(sample_accessions) != sample_count:
         warnings.append(
