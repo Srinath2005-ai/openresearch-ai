@@ -160,11 +160,7 @@ def validate_expression_matrix(
         raise ValueError("feature_id_column must be a non-empty string.")
     feature_id_column = feature_id_column.strip()
 
-    if (
-        isinstance(max_cells, bool)
-        or not isinstance(max_cells, int)
-        or max_cells < 1
-    ):
+    if isinstance(max_cells, bool) or not isinstance(max_cells, int) or max_cells < 1:
         raise ValueError("max_cells must be a positive integer.")
 
     try:
@@ -350,9 +346,7 @@ def validate_sample_metadata(
         raise ValueError("sample_id_column must be a non-empty string.")
     sample_id_column = sample_id_column.strip()
 
-    if isinstance(required_columns, (str, bytes)) or not isinstance(
-        required_columns, Sequence
-    ):
+    if isinstance(required_columns, (str, bytes)) or not isinstance(required_columns, Sequence):
         raise TypeError("required_columns must be a sequence of column names.")
     required = tuple(column.strip() for column in required_columns)
     if any(not column for column in required):
