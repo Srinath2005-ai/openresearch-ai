@@ -30,7 +30,16 @@ Example:
     export OPENRESEARCH_LLM_MODEL="<your-served-model-name>"
     export OPENRESEARCH_LLM_API_KEY=""
 
-The application reads environment variables; it does not automatically load a .env file. Never place real credentials in tracked files.\n\n## Configure PubMed metadata search\n\nPubMed search uses NCBI E-utilities ESearch and ESummary. No API key is required for light use. Optional configuration:\n\n- OPENRESEARCH_NCBI_EMAIL: contact email sent with E-utilities requests.\n- OPENRESEARCH_NCBI_API_KEY: NCBI API key, if you have one.\n\nThe client serializes requests and spaces them by at least 0.34 seconds in this single-worker local prototype. The in-process throttle is not shared across multiple application workers. Search results contain bibliographic metadata only; they are candidates and are not saved until the user explicitly selects Save source. We do not retrieve abstracts or full text, and do not infer license or reuse rights.
+The application reads environment variables; it does not automatically load a .env file. Never place real credentials in tracked files.
+
+## Configure PubMed metadata search
+
+PubMed search uses NCBI E-utilities ESearch and ESummary. No API key is required for light use. Optional configuration:
+
+- OPENRESEARCH_NCBI_EMAIL: contact email sent with E-utilities requests.
+- OPENRESEARCH_NCBI_API_KEY: NCBI API key, if you have one.
+
+The client serializes requests and spaces them by at least 0.34 seconds in this single-worker local prototype. The in-process throttle is not shared across multiple application workers. Search results contain bibliographic metadata only; they are candidates and are not saved until the user explicitly selects Save source. We do not retrieve abstracts or full text, and do not infer license or reuse rights.
 
 ## Configure local persistence
 
@@ -64,13 +73,14 @@ Streamlit prints the local browser URL when it starts.
 
 ## Current API capabilities
 
-- `POST /api/v1/research/plans`: validate a question and request a structured proposed plan from the configured model.\n- `GET /api/v1/literature/pubmed/search?query=...&limit=20`: search PubMed metadata; limit is 1–50 and results are not saved automatically.
+- `POST /api/v1/research/plans`: validate a question and request a structured proposed plan from the configured model.
+- `GET /api/v1/literature/pubmed/search?query=...&limit=20`: search PubMed metadata; limit is 1–50 and results are not saved automatically.
 - `POST /api/v1/research/cases` and `GET /api/v1/research/cases`: create/list persistent research cases.
 - `POST /api/v1/research/sources` and `GET /api/v1/research/sources`: register/list bibliographic source metadata.
 - `POST /api/v1/research/evidence` and `GET /api/v1/research/evidence`: create/list paraphrased claims linked to a research case and source. Evidence can be filtered by research ID, source ID, and review status.
 - `POST /api/v1/research/evidence/{evidence_id}/review`: record a review decision.
 - `GET /api/v1/research/evidence/{evidence_id}/reviews`: retrieve append-only review history.
-- `GET /health`: report API/model/evidence-ledger status; scientific execution remains disabled.
+- `GET /health`: report API/model/evidence-ledger/PubMed configuration status; scientific execution remains disabled.
 
 ## Evidence-ledger rules
 
@@ -85,6 +95,7 @@ Streamlit prints the local browser URL when it starts.
 
 The current app can:
 - receive a research question and validate its structure;
+- search PubMed bibliographic metadata through NCBI E-utilities and display candidates for explicit user selection;
 - ask the configured chat model for a structured plan;
 - persist research cases in SQLite;
 - register source metadata and stable identifiers;
@@ -92,8 +103,9 @@ The current app can:
 - retain evidence review transitions.
 
 The current app cannot:
-- automatically search literature or verify source metadata;
-- download or index papers and full-text documents;
+- run a comprehensive or systematic search across all relevant scholarly databases;
+- automatically save all PubMed results or verify source metadata against publisher records;
+- download or index abstracts, papers, or full-text documents;
 - extract claims automatically or verify that a paraphrase accurately represents the source;
 - persist generated plans as a complete run record;
 - execute tool calls, shell commands, docking, or molecular dynamics;
