@@ -443,7 +443,11 @@ def create_app(
     async def download_geo_series_matrix(run_id: UUID, step_id: UUID, accession: str):
         """Download the compressed GEO Series Matrix into a private run workspace."""
         try:
-            app.state.execution_store.start_step(run_id, step_id)
+            app.state.execution_store.start_step(
+                run_id,
+                step_id,
+                expected_operation="geo_series_matrix_download",
+            )
         except WorkflowNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except WorkflowConflictError as exc:
@@ -501,7 +505,11 @@ def create_app(
     ):
         """Download an AlphaFold prediction and store checksum/provenance."""
         try:
-            app.state.execution_store.start_step(run_id, step_id)
+            app.state.execution_store.start_step(
+                run_id,
+                step_id,
+                expected_operation="alphafold_structure_download",
+            )
         except WorkflowNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except WorkflowConflictError as exc:
@@ -567,7 +575,11 @@ def create_app(
     ):
         """Run PyDESeq2 from user-supplied raw integer counts and sample metadata."""
         try:
-            app.state.execution_store.start_step(run_id, step_id)
+            app.state.execution_store.start_step(
+                run_id,
+                step_id,
+                expected_operation="differential_expression",
+            )
         except WorkflowNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except WorkflowConflictError as exc:
@@ -703,7 +715,11 @@ def create_app(
                 detail="Explicit approval is required before sending gene identifiers to Enrichr.",
             )
         try:
-            app.state.execution_store.start_step(run_id, step_id)
+            app.state.execution_store.start_step(
+                run_id,
+                step_id,
+                expected_operation="pathway_enrichment",
+            )
         except WorkflowNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except WorkflowConflictError as exc:
@@ -807,7 +823,11 @@ def create_app(
         except DockingConfigurationError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         try:
-            app.state.execution_store.start_step(run_id, step_id)
+            app.state.execution_store.start_step(
+                run_id,
+                step_id,
+                expected_operation="vina_docking",
+            )
         except WorkflowNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except WorkflowConflictError as exc:
