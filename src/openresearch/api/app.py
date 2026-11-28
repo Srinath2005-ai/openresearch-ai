@@ -201,13 +201,12 @@ def create_app(
     )
     def list_evidence_reviews(evidence_id: UUID) -> list[EvidenceReviewEvent]:
         """Return the append-only review event history for one evidence record."""
-        events = app.state.evidence_store.list_review_events(evidence_id)
-        if not events:
+        if app.state.evidence_store.get_evidence(evidence_id) is None:
             raise HTTPException(
                 status_code=404,
-                detail=f"No review history exists for evidence {evidence_id}",
+                detail=f"Evidence {evidence_id} does not exist",
             )
-        return events
+        return app.state.evidence_store.list_review_events(evidence_id)
 
     return app
 
