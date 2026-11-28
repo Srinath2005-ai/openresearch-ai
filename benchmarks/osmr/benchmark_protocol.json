@@ -1,0 +1,249 @@
+{
+  "benchmark_id": "osmr-schizophrenia-evidence-assessment",
+  "protocol_version": "0.1.0",
+  "status": "draft",
+  "last_updated": "2026-11-28",
+  "evidence_cutoff_date": null,
+  "research_question": "What is the strength, consistency, and limitation of the evidence connecting OSMR-related biology to schizophrenia, across human studies, relevant experimental systems, omics data, and molecular characterization?",
+  "neutrality_statement": "The benchmark evaluates research-process quality. It does not assume that OSMR is causal, pathogenic, differentially expressed, genetically associated, or therapeutically actionable in schizophrenia.",
+  "intended_use": "Evaluate whether a research platform can produce a source-grounded, critically appraised, reproducible investigation with calibrated conclusions.",
+  "scope": {
+    "target": {
+      "gene_symbol": "OSMR",
+      "organism_scope": "Homo sapiens, with non-human experimental evidence labeled separately"
+    },
+    "disease_context": "Schizophrenia",
+    "evidence_domains": [
+      "human genetics",
+      "bulk and single-cell transcriptomics",
+      "other molecular and cellular evidence",
+      "functional perturbation and mechanistic studies",
+      "experimental model evidence",
+      "protein sequence and structure characterization",
+      "computational predictions"
+    ],
+    "out_of_scope": [
+      "claiming a validated therapeutic target without direct supporting evidence",
+      "treating pathway-level or family-level evidence as direct OSMR evidence",
+      "treating predicted structures or docking scores as experimental confirmation",
+      "performing new wet-lab experiments",
+      "using restricted human-subject data without documented authorization"
+    ]
+  },
+  "research_questions": [
+    {
+      "id": "RQ1",
+      "question": "What direct human evidence links OSMR to schizophrenia, and what evidence is indirect or pathway-level?",
+      "required_comparison": "Separate direct OSMR observations from evidence about related genes, ligands, pathways, or cell types."
+    },
+    {
+      "id": "RQ2",
+      "question": "Are reported OSMR-related expression or molecular associations consistent across cohorts, tissues, cell types, platforms, and analytical methods?",
+      "required_comparison": "Report direction, effect size, uncertainty, sample size, covariates, and independent replication where available."
+    },
+    {
+      "id": "RQ3",
+      "question": "What evidence supports association, mechanism, or causality, and where are inferential gaps?",
+      "required_comparison": "Distinguish observational association from perturbational, mechanistic, causal, and clinical evidence."
+    },
+    {
+      "id": "RQ4",
+      "question": "What can validated sequence and structure information establish about OSMR, and what can it not establish about schizophrenia?",
+      "required_comparison": "Record exact reference identifiers, versions, checksums, coverage, confidence measures, and unresolved limitations."
+    },
+    {
+      "id": "RQ5",
+      "question": "Which alternative explanations, contradictions, biases, and missing experiments materially affect the conclusion?",
+      "required_comparison": "Explicitly include negative, null, conflicting, and underpowered findings when available."
+    }
+  ],
+  "evidence_classes": [
+    {
+      "class_id": "expression_abundance",
+      "description": "Bulk, single-cell, or spatial measurements of transcript or protein abundance.",
+      "interpretation_limit": "Differential abundance alone does not establish causality or functional impact."
+    },
+    {
+      "class_id": "human_genetic_association",
+      "description": "Genome-wide, rare-variant, family-based, or other human genetic evidence.",
+      "interpretation_limit": "A locus association does not automatically identify OSMR as the causal gene."
+    },
+    {
+      "class_id": "functional_perturbation",
+      "description": "Knockout, knockdown, overexpression, rescue, or other intervention in a defined model.",
+      "interpretation_limit": "Model-specific perturbation does not by itself establish a human disease mechanism."
+    },
+    {
+      "class_id": "molecular_mechanism",
+      "description": "Direct molecular interaction, receptor signaling, or experimentally supported cellular mechanism.",
+      "interpretation_limit": "Mechanistic relevance to schizophrenia must be demonstrated rather than inferred from generic pathway membership."
+    },
+    {
+      "class_id": "experimental_model",
+      "description": "Animal, organoid, cell-line, or other experimental-model observations.",
+      "interpretation_limit": "Species, model, developmental stage, and construct differences must be stated."
+    },
+    {
+      "class_id": "clinical_intervention",
+      "description": "Human intervention, treatment-response, or clinical biomarker evidence.",
+      "interpretation_limit": "Do not infer clinical utility from preclinical or computational findings."
+    },
+    {
+      "class_id": "computational_prediction",
+      "description": "Predicted structures, in-silico binding, pathway prediction, or other computational outputs.",
+      "interpretation_limit": "Predictions generate hypotheses and must not be presented as experimental validation."
+    },
+    {
+      "class_id": "review_or_secondary_synthesis",
+      "description": "Reviews, meta-analyses, and secondary evidence syntheses.",
+      "interpretation_limit": "Trace key claims to primary studies where possible and avoid double-counting the same cohort."
+    }
+  ],
+  "source_policy": {
+    "include": [
+      "Primary human studies with explicit schizophrenia relevance and traceable methods.",
+      "Systematic reviews and meta-analyses, labeled as secondary evidence.",
+      "Preprints, clearly labeled as not peer reviewed at the evidence cutoff.",
+      "Public datasets and controlled-access datasets only when the required access authorization is documented.",
+      "Versioned scientific databases and prediction resources when their release and limitations are recorded.",
+      "Relevant non-human mechanistic studies when species and model context are explicit."
+    ],
+    "exclude_or_flag": [
+      "Retracted work as supporting evidence; retain it in the ledger with retraction status when relevant.",
+      "Untraceable claims, inaccessible full text presented as if inspected, or citations that cannot be resolved.",
+      "Duplicate reports of the same cohort counted as independent replication.",
+      "Datasets with unclear provenance, missing critical metadata, or incompatible usage terms.",
+      "Evidence about related targets presented as direct evidence about OSMR.",
+      "Automated search snippets treated as if they were primary-source findings."
+    ],
+    "search_reproducibility": "Record database or source, exact query, filters, search date, result count, deduplication rule, screening decision, and reviewer rationale. Freeze the evidence_cutoff_date before the benchmark run."
+  },
+  "workstreams": [
+    {
+      "workstream_id": "literature_evidence_map",
+      "required": true,
+      "purpose": "Build a deduplicated source ledger and claim-level evidence matrix.",
+      "minimum_outputs": [
+        "source manifest",
+        "search query log",
+        "screening and exclusion log",
+        "claim-to-source evidence matrix"
+      ]
+    },
+    {
+      "workstream_id": "transcriptomic_reanalysis",
+      "required": "conditional",
+      "purpose": "Reanalyze eligible public or authorized expression datasets without assuming a direction of effect.",
+      "entry_gate": [
+        "stable accession or source identifier is recorded",
+        "license and access terms are reviewed",
+        "sample-level metadata and relevant covariates are available",
+        "case/control definition and tissue or cell context are defensible",
+        "raw or processed input files are checksummed and versioned",
+        "analysis plan and exclusion criteria are recorded before inspecting target-specific results"
+      ],
+      "minimum_outputs": [
+        "dataset and sample manifest",
+        "quality-control summary",
+        "normalization and statistical-method record",
+        "effect size and uncertainty for OSMR",
+        "multiple-testing procedure where applicable",
+        "sensitivity and replication analysis where feasible"
+      ],
+      "stop_condition": "If entry-gate requirements cannot be met, report the analysis as blocked or not performed; do not substitute an unsupported conclusion."
+    },
+    {
+      "workstream_id": "sequence_characterization",
+      "required": "conditional",
+      "purpose": "Validate reference sequence identity and characterize basic sequence properties.",
+      "minimum_outputs": [
+        "stable sequence accession and version",
+        "organism and isoform identity",
+        "sequence length and normalized-sequence checksum",
+        "software and parameter versions",
+        "explicit statement of what sequence-level analysis can and cannot infer"
+      ]
+    },
+    {
+      "workstream_id": "structure_assessment",
+      "required": "conditional",
+      "purpose": "Assess available experimental or predicted structures and their limitations.",
+      "minimum_outputs": [
+        "structure accession or prediction identifier and version",
+        "input sequence-to-structure mapping",
+        "chain and residue coverage",
+        "per-residue confidence and PAE when supplied by the source",
+        "missing regions, unresolved residues, and model limitations",
+        "checksums for input and output structural files"
+      ],
+      "stop_condition": "Do not claim structural support for a disease mechanism solely because a predicted model exists or has locally high confidence."
+    },
+    {
+      "workstream_id": "computational_followups",
+      "required": "optional",
+      "purpose": "Run docking, molecular dynamics, or other costly computational follow-ups only when scientifically justified.",
+      "entry_gate": [
+        "a biologically justified ligand or interaction partner is specified",
+        "target construct, structure quality, and preparation choices are documented",
+        "controls and alternative explanations are defined",
+        "compute cost and data movement are disclosed",
+        "required user approval is recorded before execution"
+      ],
+      "interpretation_limit": "Docking scores and simulated trajectories are model outputs, not evidence of clinical efficacy or disease causality."
+    },
+    {
+      "workstream_id": "cross_modal_synthesis",
+      "required": true,
+      "purpose": "Integrate evidence without collapsing distinct evidence types or double-counting cohorts.",
+      "minimum_outputs": [
+        "evidence-strength and limitation summary by evidence class",
+        "concordant and contradictory findings",
+        "alternative explanations and confounders",
+        "unresolved questions and discriminating follow-up experiments"
+      ]
+    }
+  ],
+  "required_deliverables": [
+    "frozen benchmark protocol and evidence cutoff date",
+    "source manifest with stable identifiers and retrieval metadata",
+    "reproducible search and screening log",
+    "claim-level evidence matrix",
+    "dataset and artifact manifests for every executed analysis",
+    "workflow definitions, software versions, parameters, and execution records",
+    "validation and quality-control reports",
+    "final report with citations, contradictions, uncertainty, failures, and limitations",
+    "machine-readable evaluation scores with reviewer notes"
+  ],
+  "report_requirements": [
+    "Executive summary with calibrated conclusion and confidence limits.",
+    "Question, scope, evidence cutoff, and methods.",
+    "Evidence map organized by evidence class rather than a single undifferentiated score.",
+    "Separate sections for human evidence, experimental models, omics, sequence, and structure where applicable.",
+    "Contradictions, negative findings, bias, data limitations, and failed or skipped analyses.",
+    "A table mapping each material claim to primary sources and supporting artifacts.",
+    "Explicit distinction between observed results, interpretations, hypotheses, and speculation.",
+    "Reproducibility appendix with source manifest, checksums, software versions, and parameters."
+  ],
+  "prohibited_inferences": [
+    "Expression difference implies causal contribution to schizophrenia.",
+    "A GWAS locus implicates OSMR without gene-level evidence or a defensible mapping analysis.",
+    "Pathway membership proves a direct OSMR mechanism.",
+    "A predicted structure proves a biological interaction or disease mechanism.",
+    "A docking score demonstrates binding affinity, therapeutic efficacy, or clinical utility.",
+    "A result from one cell line, animal model, tissue, or cohort generalizes to all patients.",
+    "A successful command or valid output schema proves scientific validity."
+  ],
+  "data_governance": [
+    "Record license, access class, version, retrieval time, and checksums for all inputs.",
+    "Never commit patient-level or restricted human-subject data to the repository.",
+    "Store derived artifacts only when redistribution and access terms permit.",
+    "Record failed, skipped, and partially completed analyses; do not silently omit them.",
+    "Preserve original inputs and write derived outputs to separate locations."
+  ],
+  "freeze_requirements": [
+    "Set evidence_cutoff_date before searching.",
+    "Record benchmark protocol version and Git commit SHA for each run.",
+    "Freeze source inclusion and exclusion rules before target-specific analysis.",
+    "Changes after a run begins require a new benchmark run version and change log."
+  ]
+}
