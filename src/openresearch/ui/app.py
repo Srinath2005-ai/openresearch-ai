@@ -92,10 +92,10 @@ def send_chat_message(conversation_id: str, message: str, voice_input: bool = Fa
     reply = response["message"]["content"]
     st.session_state["last_reply_audio"] = None
     st.session_state["last_reply_text"] = reply
-    if (
-        st.session_state.get("speak_replies", False)
-        and st.session_state.get("voice_configured", False)
-    ):
+    should_speak = st.session_state.get("speak_replies", False) and st.session_state.get(
+        "voice_configured", False
+    )
+    if should_speak:
         speech = api_request(
             "POST",
             "/api/v1/voice/speech",
@@ -425,9 +425,7 @@ with tabs[1]:
             )
         if generate_plan_clicked:
             plan_constraint_values = [
-                value.strip()
-                for value in plan_constraints.splitlines()
-                if value.strip()
+                value.strip() for value in plan_constraints.splitlines() if value.strip()
             ]
             payload = {
                 "question": plan_question,
@@ -867,9 +865,7 @@ with tabs[3]:
                         f"{pathway_step_id}/analysis/pathways"
                     )
                     gene_identifiers = [
-                        value.strip()
-                        for value in genes_text.splitlines()
-                        if value.strip()
+                        value.strip() for value in genes_text.splitlines() if value.strip()
                     ]
                     result = api_json(
                         "POST",
@@ -1129,9 +1125,7 @@ with tabs[5]:
                 add_claim = st.form_submit_button("Add unreviewed evidence claim")
             if add_claim:
                 claim_limitations = [
-                    value.strip()
-                    for value in limitations.splitlines()
-                    if value.strip()
+                    value.strip() for value in limitations.splitlines() if value.strip()
                 ]
                 created = api_json(
                     "POST",
