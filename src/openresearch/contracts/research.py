@@ -1,6 +1,8 @@
 """Strict request and response contracts for research planning."""
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class ResearchRequest(BaseModel):
@@ -31,6 +33,15 @@ class ResearchRequest(BaseModel):
         return cleaned
 
 
+ExecutionOperation = Literal[
+    "geo_series_matrix_download",
+    "differential_expression",
+    "pathway_enrichment",
+    "alphafold_structure_download",
+    "vina_docking",
+]
+
+
 class ResearchPlanStep(BaseModel):
     """One proposed step in a research plan."""
 
@@ -43,6 +54,16 @@ class ResearchPlanStep(BaseModel):
     expected_outputs: list[str] = Field(default_factory=list, max_length=20)
     approval_required: bool = True
     approval_reason: str | None = Field(default=None, max_length=1_000)
+    execution_operation: ExecutionOperation | None = None
+
+    @model_validator(mode="after")
+    def require_approval_for_executable_operations(self) -> "ResearchPlanStep":
+        if self.execution_operation is not None:
+            if not self.approval_required:
+                raise ValueError("Executable research operations must require approval")
+            if not self.approval_reason:
+                raise ValueError("Executable research operations require an approval reason")
+        return self
 
 
 class ResearchPlan(BaseModel):
