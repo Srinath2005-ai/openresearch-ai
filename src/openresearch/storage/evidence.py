@@ -160,9 +160,7 @@ class SQLiteEvidenceStore:
     def _case_from_row(row: sqlite3.Row) -> ResearchCaseRecord:
         data = dict(row)
         data["constraints"] = json.loads(data.pop("constraints_json"))
-        data["approved_cloud_providers"] = json.loads(
-            data.pop("approved_cloud_providers_json")
-        )
+        data["approved_cloud_providers"] = json.loads(data.pop("approved_cloud_providers_json"))
         return ResearchCaseRecord.model_validate(data)
 
     @staticmethod
