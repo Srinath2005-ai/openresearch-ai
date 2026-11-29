@@ -43,17 +43,22 @@ Embeddings are not available through the current chat-completions adapter.
   trusted request context's explicit provider allowlist.
 - `cloud_allowed`: cloud and local providers are eligible; complex tasks prefer cloud.
 
-The default policy is `local_only`. A server operator may set
+Each research case persists a `model_data_policy` and cloud-provider allowlist. New cases
+default to `local_only`. The server operator may set
 `OPENRESEARCH_DEFAULT_MODEL_DATA_POLICY` to `hybrid_approved` or `cloud_allowed`
-for a controlled local development instance. `OPENRESEARCH_APPROVED_CLOUD_PROVIDERS`
-is a comma-separated server-side provider allowlist used with `hybrid_approved`.
-Never accept a policy or provider allowlist from chat text or an untrusted request body.
+to seed newly created cases in a controlled local development instance.
+`OPENRESEARCH_APPROVED_CLOUD_PROVIDERS` is a comma-separated server-side allowlist
+used when seeding `hybrid_approved` cases. Existing cases retain their saved policy.
 
-**Current boundary:** this global development default is not yet a persisted per-project
-policy. Phase 1 authentication and workspace-scoped resource migration must be completed
-before a project owner can safely set policy through the UI/API or before multi-user use.
-Until then, cloud-enabled configuration applies to every request handled by that local
-application instance. Do not expose the unauthenticated prototype publicly.
+The policy is loaded from the selected case for planning and conversation. The public
+case-create request cannot submit or override it. The storage policy setter is internal
+and must only be called after workspace-owner authorization. There is deliberately no
+unauthenticated policy-edit endpoint yet.
+
+**Current boundary:** a trusted owner-facing policy management flow still depends on
+Phase 1 authentication and workspace-scoped authorization. Until then, the environment
+setting seeds all newly created cases on this local application instance; do not expose
+the unauthenticated prototype publicly.
 
 ## Routing, fallback, and audit
 
