@@ -133,3 +133,25 @@ Implemented on this branch:
 **Validation:** the owner locally reported 72 tests passing after the first RBAC increment. The new identity persistence increment has been added after that run; its tests and Ruff checks still require local execution after pulling the latest branch.
 
 **Next:** run the full test suite and Ruff; then implement a verified authentication adapter and workspace-scoped service/repository access before exposing account or team endpoints.
+
+
+## Phase 2 — Hybrid model gateway and responsive conversation (in progress)
+
+Implemented on `feat/hybrid-supervised-multiuser-architecture`:
+- Provider-neutral `HybridModelGateway` with local and cloud OpenAI-compatible provider routes.
+- Task classes for quick chat, structured planning, evidence synthesis, and embeddings; provider capability declarations gate route selection.
+- `local_only`, `hybrid_approved`, and `cloud_allowed` policy filtering. Cloud providers in hybrid-approved mode require an exact server-side allowlist.
+- Policy is rechecked before each fallback attempt; a local provider failure cannot send a prompt to cloud under local-only.
+- Explicitly configured local models default to quick chat only; broader task support must be evaluated and opted into.
+- Provider attempt audit events include provider, model, task, policy, route reason, outcome, latency, and error class.
+- OpenAI-compatible SSE token streaming in the adapter, FastAPI conversation stream endpoint, and Streamlit chat consumer.
+- Completed assistant messages are persisted only after a full successful stream; request cancellation closes generation and leaves no partial assistant message.
+- Mocked unit/integration tests for routing, policy isolation, audit metadata, adapter streaming, and API persistence.
+
+**Remaining Phase 2 work / limitations:**
+- Current policy default is server-wide and local-development only, not yet a persisted per-project setting. The API must not accept client-supplied privacy overrides.
+- The current OpenAI-compatible adapter does not expose token-usage/cost details and has no embedding endpoint.
+- Real provider smoke tests and interactive browser testing are still required; CI uses mocked providers.
+- A true Phase 2 exit requires Phase 1 authentication/tenant scoping first, then project-owned model-policy persistence and verified tests proving restricted project context cannot egress through any provider or fallback.
+
+**Next local verification:** pull the feature branch, run `pytest -q`, then `ruff check src tests && ruff format --check src tests`. Resolve local failures before declaring this increment complete.
