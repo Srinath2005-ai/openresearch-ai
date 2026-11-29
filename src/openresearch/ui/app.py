@@ -392,6 +392,23 @@ with tabs[0]:
         "Continue with text or record a voice message. Voice is turn-based: "
         "record, transcribe, send, then hear the answer."
     )
+    if case is not None:
+        model_policy = case.get("model_data_policy", "local_only")
+        approved_providers = case.get("approved_cloud_providers", [])
+        if model_policy == "local_only":
+            st.caption("Model data policy: **Local only** · prompts and saved case context stay on local providers.")
+        elif model_policy == "hybrid_approved":
+            providers = ", ".join(approved_providers) or "no cloud providers"
+            st.warning(
+                "Model data policy: **Hybrid approved** · local models are eligible; "
+                f"approved cloud providers: {providers}."
+            )
+        else:
+            st.warning(
+                "Model data policy: **Cloud allowed** · this case's questions, conversation, "
+                "saved evidence summaries, and recent workflow context may be sent to a "
+                "configured remote provider."
+            )
     if conversation_id:
         messages_response = api_request(
             "GET",
