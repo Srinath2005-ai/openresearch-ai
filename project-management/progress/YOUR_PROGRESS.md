@@ -111,3 +111,25 @@ The current branch implements a connected research-workflow prototype spanning a
 5. Bind approvals to exact input checksums and parameter manifests, not only the operation type.
 6. Improve report rendering with figures, tables, methods, citations, and machine-readable run manifests.
 7. Add production security, authentication, remote compute workers, backup/restore, and deployment only after these workflows have been reviewed.
+
+
+## Phase 1 — Identity and workspace foundation (in progress)
+
+**Branch:** `feat/hybrid-supervised-multiuser-architecture`
+
+Implemented on this branch:
+- Typed contracts for verified external identity claims, users, personal/organisation workspaces, memberships, roles, and permissions.
+- Deterministic role-based permission checks for owner, admin, researcher, and viewer.
+- SQLite identity/workspace store for local development.
+- Idempotent provisioning of a personal workspace for a verified external identity.
+- Atomic organisation workspace creation with an initial owner membership.
+- Principal loading from persisted memberships for use by a future trusted authentication adapter.
+- Unit tests for role permissions, inactive memberships, issuer-scoped external subjects, personal workspace isolation, organisation ownership, and cross-workspace denial.
+
+**Security boundary:** these changes do not implement login, OIDC callback/token validation, session management, invitations, or production authentication. `VerifiedExternalIdentity` must only be constructed after a trusted adapter validates issuer, audience, signature, expiry, and nonce/state. No public API currently exposes identity provisioning.
+
+**Tenant-isolation boundary:** existing evidence, execution, conversation, and artifact stores remain single-user and are not yet workspace-scoped. The application must not be exposed as a multi-user service until those resource families are migrated and tested for cross-workspace denial.
+
+**Validation:** the owner locally reported 72 tests passing after the first RBAC increment. The new identity persistence increment has been added after that run; its tests and Ruff checks still require local execution after pulling the latest branch.
+
+**Next:** run the full test suite and Ruff; then implement a verified authentication adapter and workspace-scoped service/repository access before exposing account or team endpoints.
