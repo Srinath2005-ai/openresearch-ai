@@ -180,4 +180,3 @@ def test_unreviewed_evidence_classification_can_be_corrected_with_audit_history(
     assert len(history.json()) == 1
     assert history.json()[0]["previous_claim_type"] == "observation"
     assert history.json()[0]["new_claim_type"] == "association"
-
