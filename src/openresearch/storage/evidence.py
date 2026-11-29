@@ -10,7 +10,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from openresearch.contracts.model import ModelDataPolicy
 from openresearch.contracts.evidence import (
     EvidenceInput,
     EvidenceRecord,
@@ -22,6 +21,7 @@ from openresearch.contracts.evidence import (
     SourceInput,
     SourceRecord,
 )
+from openresearch.contracts.model import ModelDataPolicy
 
 
 class DuplicateSourceError(ValueError):
