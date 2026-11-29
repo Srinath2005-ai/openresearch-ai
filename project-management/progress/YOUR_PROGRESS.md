@@ -1,8 +1,8 @@
 # Project Owner — Development Progress
 
-**Last updated:** 2026-11-28  
+**Last updated:** 2026-11-29  
 **Operating model:** Single owner; all workstreams are managed in one repository and sequenced through focused branches.  
-**Current application branch:** `feat/single-owner-app-foundation`  
+**Current application branch:** `feat/hybrid-supervised-multiuser-architecture`  
 **Integration PR:** #6 — open, draft, unmerged.
 
 ## Product target
@@ -113,7 +113,7 @@ The current branch implements a connected research-workflow prototype spanning a
 7. Add production security, authentication, remote compute workers, backup/restore, and deployment only after these workflows have been reviewed.
 
 
-## Phase 1 — Identity and workspace foundation (in progress)
+## Cross-cutting identity and workspace foundation (partial; not the adopted Phase 1 UI milestone)
 
 **Branch:** `feat/hybrid-supervised-multiuser-architecture`
 
