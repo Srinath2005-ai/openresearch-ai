@@ -147,7 +147,7 @@ Implemented on `feat/hybrid-supervised-multiuser-architecture`:
 - Local providers default to `quick_chat` capability only; wider task support requires explicit configuration and evaluation.
 - Provider-attempt audit events record provider, model, task, policy, route reason, outcome, latency, and error type.
 - OpenAI-compatible SSE streaming in the provider adapter, FastAPI conversation endpoint, and Streamlit chat; full assistant replies are persisted only after successful completion.
-- Mocked tests cover policy routing/fallback, provider capability filtering, audit events, adapter streaming, API streaming, and persisted policy validation.
+- Mocked tests cover policy routing/fallback, provider capability filtering, audit events, invalid environment combinations, adapter streaming, API streaming/persistence, stream cancellation, and persisted policy validation.
 
 **Remaining Phase 2 work / limitations:**
 - No authenticated owner-facing policy-management UI/API yet. Do not expose the application publicly; complete Phase 1 login and workspace-level authorization first.
