@@ -251,3 +251,32 @@ def test_gateway_exposes_only_provider_ids():
 
     assert gateway.configured_providers == ("local",)
     assert gateway.default_policy == ModelDataPolicy.LOCAL_ONLY
+
+
+def test_stream_cancellation_is_audited_and_does_not_switch_provider():
+    events: list[ModelCallEvent] = []
+    local = FakeProvider(chunks=["first", "second"])
+    cloud = FakeProvider(chunks=["different answer"])
+    gateway = HybridModelGateway(
+        [
+            route("local", ProviderKind.LOCAL, local),
+            route("cloud", ProviderKind.CLOUD, cloud),
+        ],
+        default_context=ModelRequestContext(data_policy=ModelDataPolicy.CLOUD_ALLOWED),
+        audit_callback=events.append,
+    )
+
+    async def cancel_after_first_chunk():
+        stream = gateway.stream_text(
+            messages=[{"role": "user", "content": "hello"}],
+            system_prompt="",
+        )
+        first = await anext(stream)
+        await stream.aclose()
+        return first
+
+    assert asyncio.run(cancel_after_first_chunk()) == "first"
+    assert local.calls == 1
+    assert cloud.calls == 0
+    assert len(events) == 1
+    assert events[0].outcome == "cancelled"
