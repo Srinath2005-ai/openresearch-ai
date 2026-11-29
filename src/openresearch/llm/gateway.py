@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import logging
 import os
@@ -450,7 +451,7 @@ class HybridModelGateway:
                     if chunk:
                         emitted = True
                         yield chunk
-            except GeneratorExit:
+            except (GeneratorExit, asyncio.CancelledError):
                 elapsed = int((time.perf_counter() - started) * 1000)
                 await self._audit(
                     ModelCallEvent(
