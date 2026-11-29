@@ -255,6 +255,11 @@ class HybridModelGateway:
             for item in os.getenv("OPENRESEARCH_APPROVED_CLOUD_PROVIDERS", "").split(",")
             if item.strip()
         )
+        if approved and policy != ModelDataPolicy.HYBRID_APPROVED:
+            raise ModelConfigurationError(
+                "OPENRESEARCH_APPROVED_CLOUD_PROVIDERS may only be set when "
+                "OPENRESEARCH_DEFAULT_MODEL_DATA_POLICY=hybrid_approved"
+            )
         return cls(
             routes,
             default_context=ModelRequestContext(
