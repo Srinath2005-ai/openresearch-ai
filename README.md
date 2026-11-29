@@ -68,7 +68,7 @@ The current chat agent does not autonomously call scientific tools. The research
 
 ## Development setup
 
-Requirements: Python 3.11+ and uv.
+Requirements: Python 3.11+ and uv for the backend; Node.js 20.19+ or 22.12+ and npm 10+ for the React frontend.
 
 Install the application, UI, development, and optional omics dependencies:
 
@@ -104,12 +104,21 @@ Start the API:
 
     uv run uvicorn openresearch.api.app:app --reload --host 127.0.0.1 --port 8000
 
-In a second terminal, start the browser UI:
+In a second terminal, start the primary React browser UI:
 
-    export OPENRESEARCH_API_URL="http://127.0.0.1:8000"
+    node --version
+    npm --version
+    cd frontend
+    npm install
+    npm run dev
+
+Open http://127.0.0.1:5173. Vite proxies `/api/*` and `/health` to the FastAPI backend on port 8000, so no broad CORS configuration is needed.
+
+The existing Streamlit UI remains available as a legacy/alternate interface during the React migration. To run it in another terminal:
+
     uv run streamlit run src/openresearch/ui/app.py
 
-Open the Streamlit URL shown in the terminal. The API health endpoint is http://127.0.0.1:8000/health and the interactive API documentation is http://127.0.0.1:8000/docs.
+Run frontend checks from `frontend/` with `npm run typecheck` and `npm run build`. The API health endpoint is http://127.0.0.1:8000/health and the interactive API documentation is http://127.0.0.1:8000/docs.
 
 The app reads exported environment variables; it does not automatically load a `.env` file. `.env.example` is a reference only. The SQLite database defaults to `data/openresearch.sqlite3`; artifacts default to `artifacts/`. Both are local state and must be backed up deliberately.
 
@@ -141,7 +150,8 @@ The initial benchmark asks whether available literature and public datasets supp
 - `src/openresearch/storage/` — evidence, execution and artifact persistence
 - `src/openresearch/reports/` — reproducible Markdown report generator
 - `src/openresearch/voice/` — speech-to-text/text-to-speech adapter
-- `src/openresearch/ui/` — Streamlit research workspace
+- `frontend/` — primary React + TypeScript + Vite workspace UI
+- `src/openresearch/ui/` — Streamlit research workspace retained during migration
 - `tests/` — unit and API integration tests
 
 ## Licensing
