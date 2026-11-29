@@ -117,7 +117,7 @@ test("slot resolution skips missing and uninstalled plugins and preserves blocke
   assert.equal(resolved.length, 2);
   assert.ok(resolved.every((entry) => entry.availability === "blocked"));
   assert.equal(resolved[0].displayState, "disabled");
-  assert.match(resolvec[0].reason || "", /disabled/i);
+  assert.match(resolved[0].reason || "", /disabled/i);
 });
 
 test("blocked reasons distinguish unavailable, incompatible, disabled and failed", () => {
