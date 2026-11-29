@@ -77,3 +77,38 @@ def test_adapter_rejects_invalid_endpoint_configuration() -> None:
 
     with pytest.raises(ModelConfigurationError, match="must not be empty"):
         OpenAICompatibleChatModel(base_url="http://model.example/v1", model=" ")
+
+
+def test_adapter_streams_openai_compatible_text_deltas() -> None:
+    body = (
+        'data: {"choices":[{"delta":{"content":"Hello "}}]}\n\n'
+        'data: {"choices":[{"delta":{"content":"world."}}]}\n\n'
+        "data: [DONE]\n\n"
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        payload = json.loads(request.content)
+        assert payload["stream"] is True
+        assert request.headers["accept"] == "text/event-stream"
+        return httpx.Response(
+            200,
+            text=body,
+            headers={"content-type": "text/event-stream"},
+        )
+
+    model = OpenAICompatibleChatModel(
+        base_url="https://model.example/v1",
+        model="test-model",
+        transport=httpx.MockTransport(handler),
+    )
+
+    async def collect() -> list[str]:
+        return [
+            chunk
+            async for chunk in model.stream_text(
+                messages=[{"role": "user", "content": "Say hello"}],
+                system_prompt="Be concise.",
+            )
+        ]
+
+    assert asyncio.run(collect()) == ["Hello ", "world."]
