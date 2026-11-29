@@ -177,7 +177,10 @@ def test_unreviewed_evidence_classification_amendment_is_audited(tmp_path) -> No
         evidence.evidence_id,
         EvidenceClassificationAmendmentRequest(
             claim_type="association",
-            note="Corrected to association because the claim reports a subgroup-level relationship.",
+            note=(
+                "Corrected to association because the claim reports a "
+                "subgroup-level relationship."
+            ),
         ),
     )
 
