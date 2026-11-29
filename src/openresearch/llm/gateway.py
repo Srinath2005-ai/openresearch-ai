@@ -136,6 +136,11 @@ class HybridModelGateway:
     def default_policy(self) -> ModelDataPolicy:
         return self._default_context.data_policy
 
+    @property
+    def default_context(self) -> ModelRequestContext:
+        """Return the immutable server policy used to initialise newly created cases."""
+        return self._default_context
+
     @classmethod
     def from_env(cls) -> HybridModelGateway | None:
         """Build local/cloud OpenAI-compatible adapters from explicit environment config."""
