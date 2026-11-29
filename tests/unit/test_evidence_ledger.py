@@ -4,13 +4,13 @@ from uuid import uuid4
 
 import pytest
 
-from openresearch.contracts.model import ModelDataPolicy
 from openresearch.contracts.evidence import (
     EvidenceInput,
     EvidenceReviewRequest,
     ResearchCaseInput,
     SourceInput,
 )
+from openresearch.contracts.model import ModelDataPolicy
 from openresearch.storage.evidence import (
     DuplicateSourceError,
     ResearchCaseNotFoundError,
