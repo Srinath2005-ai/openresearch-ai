@@ -98,3 +98,19 @@ def test_plan_endpoint_fails_clearly_when_model_is_not_configured() -> None:
 
     assert response.status_code == 503
     assert "OPENRESEARCH_LLM_BASE_URL" in response.json()["detail"]
+
+
+def test_research_case_cannot_set_cloud_policy_from_public_request() -> None:
+    app = create_app(load_from_environment=False)
+
+    response = request_api(
+        app,
+        "POST",
+        "/api/v1/research/cases",
+        {
+            "question": "Investigate evidence for a hypothetical pathway in disease.",
+            "model_data_policy": "cloud_allowed",
+        },
+    )
+
+    assert response.status_code == 422
