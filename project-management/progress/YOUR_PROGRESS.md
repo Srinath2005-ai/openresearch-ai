@@ -156,3 +156,26 @@ Implemented on `feat/hybrid-supervised-multiuser-architecture`:
 - The user-visible Phase 2 exit condition is not met until restricted project context is proven not to egress through any provider/fallback under persisted case policy and stream cancellation is manually verified.
 
 **Next local verification:** pull this branch, run `pytest -q`, then `ruff check src tests && ruff format --check src tests`. Resolve failures before declaring this increment complete.
+
+## Adopted product roadmap — 2026-11-29
+
+**Accepted decisions:** biomedical-first research scope (all diseases and biomedical study types), React + TypeScript + Vite as the primary frontend, hybrid cloud/local model infrastructure. The nine-phase order is recorded in [INTEGRATION_PLAN.md](../INTEGRATION_PLAN.md) and ADR 0004.
+
+**Phase 1 React vertical slice — implementation committed, local validation pending**
+- Added `frontend/` with React 19.3, TypeScript and Vite 8.4.
+- Added strict frontend contracts and API client for health, research cases, conversations, message history and streamed conversation messages.
+- Added same-origin Vite proxy for `/api/*` and `/health`; no permissive FastAPI CORS middleware was introduced.
+- Added React workspace with create/select research case, persisted case-linked conversation, streamed assistant response, stop-generation control, local model/data policy status and project context panel.
+- Retained Streamlit unchanged as an alternate UI.
+- React UI currently covers the first case/chat vertical slice only. Plan/run, literature, evidence, datasets and report workflows still need React parity.
+- No frontend package installation, typecheck, production build, or browser smoke test has been performed locally yet. Do not claim the React UI is verified until the owner runs those checks.
+
+**Next owner verification**
+1. Pull latest feature branch.
+2. Check `node --version` and `npm --version`.
+3. Run `cd frontend && npm install && npm run typecheck && npm run build`.
+4. Start the existing FastAPI service, then run `cd frontend && npm run dev` and test case creation, case switching, message history, streamed chat, stop-generation, and API/model failure states.
+5. Keep Streamlit available until React parity is validated.
+
+**Model-quality guardrail:** the live Qwen3 0.6B smoke test hallucinated the meaning of OSMR; it remains unsuitable for scientific reasoning/paper extraction. Hybrid routing is a target strategy, not proof of adequate cloud model configuration or scientific quality.
+
