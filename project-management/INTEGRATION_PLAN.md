@@ -9,7 +9,7 @@
 - **Research scope:** biomedical-first. Support diseases, interventions, mechanisms, populations, organisms, and biomedical study designs—not one gene or disease. Expand into other scientific disciplines through independently evaluated domain packs.
 - **Frontend:** React + TypeScript as the primary product UI. Keep the existing Streamlit app operational during migration; do not remove it until feature parity and acceptance tests exist.
 - **Model strategy:** hybrid. Use capable cloud reasoning when the project data policy explicitly permits it; use local models for offline/private/basic tasks only when they pass task-specific evaluation. The installed Qwen3 0.6B is currently limited to basic connectivity/chat testing and must not be treated as a scientific reasoning model.
-- **Architecture:** retain the modular monolith and FastAPI API. Add a provider-neutral frontend API client and versioned contracts. Use the Vite proxy in development rather than broad CORS allowances.
+- **Architecture:** retain the modular monolith and FastAPI API. Add a provider-neutral frontend API client and versioned contracts. Use the Vite proxy in development rather than broad CORS allowances. Deliver optional research capabilities as built-in plugins under the [plugin architecture contract](PLUGIN_ARCHITECTURE.md); keep identity, project authorization, model/data policy, approvals, orchestration and provenance in the core.
 - **Autonomy:** supervised. The orchestrator calls registered tools only; policy checks and human approvals govern consequential actions.
 
 ## Delivery principles
