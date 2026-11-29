@@ -542,7 +542,7 @@ def _route_reason(route: ProviderRoute, context: ModelRequestContext, index: int
 
 def _no_provider_message(task: ModelTask, context: ModelRequestContext) -> str:
     if task == ModelTask.EMBEDDINGS:
-        return "No embedding-capable provider is configured; chat-completions adapters do not provide embeddings."
+        return (\n            "No embedding-capable provider is configured; "\n            "chat-completions adapters do not provide embeddings."\n        )
     if context.data_policy == ModelDataPolicy.LOCAL_ONLY:
         return (
             f"No local provider is configured for task '{task.value}'. Cloud providers are "
