@@ -242,6 +242,17 @@ function App() {
     setStreamText("");
     setStreamError(null);
     setIsSending(true);
+    setMessages((previous) => [
+      ...previous,
+      {
+        message_id: `pending-${Date.now()}`,
+        conversation_id: currentConversation,
+        role: "user",
+        content,
+        modality: "text",
+        created_at: new Date().toISOString(),
+      },
+    ]);
 
     try {
       await streamConversationMessage(
@@ -377,6 +388,19 @@ function App() {
             <span className="breadcrumb-separator">/</span>
             <strong>{activeCase ? "Research conversation" : "Overview"}</strong>
           </div>
+          <select
+            className="mobile-project-select"
+            value={activeCaseId ?? ""}
+            onChange={(event) => chooseCase(event.target.value)}
+            aria-label="Select research project"
+          >
+            <option value="" disabled>Select a project</option>
+            {cases.map((item) => (
+              <option key={item.research_id} value={item.research_id}>
+                {item.question}
+              </option>
+            ))}
+          </select>
           <div className="topbar-actions">
             <div className={`backend-pill ${connected ? "backend-pill-online" : "backend-pill-offline"}`}>
               <span className="status-dot" />
