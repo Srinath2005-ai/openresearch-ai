@@ -378,7 +378,7 @@ def test_conversation_stream_returns_sse_and_persists_complete_reply(tmp_path) -
     assert response.headers["content-type"].startswith("text/event-stream")
     assert '"token": "The answer "' in response.text
     assert '"token": "arrives in chunks."' in response.text
-    assert 'event: done' in response.text
+    assert "event: done" in response.text
 
     history = request_api(
         app,
