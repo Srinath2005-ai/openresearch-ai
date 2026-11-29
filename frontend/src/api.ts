@@ -23,7 +23,7 @@ async function responseError(response: Response): Promise<Error> {
       "detail" in payload
     ) {
       const detail = payload.detail;
-      message = typeof detail === "string" ? detail : JSON.stringify(detail);
+      message = typeof detail === "string" ? detail : (JSON.stringify(detail) ?? String(detail));
     }
   } catch {
     const text = await response.text().catch(() => "");
