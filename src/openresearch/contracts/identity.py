@@ -5,20 +5,20 @@ Never construct it directly from untrusted request-body fields or arbitrary head
 """
 
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 from uuid import UUID
 
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, model_validator
 
 
-class WorkspaceKind(str, Enum):
+class WorkspaceKind(StrEnum):
     """Workspace ownership model."""
 
     PERSONAL = "personal"
     ORGANIZATION = "organization"
 
 
-class WorkspaceRole(str, Enum):
+class WorkspaceRole(StrEnum):
     """Initial workspace-level roles."""
 
     OWNER = "owner"
@@ -27,7 +27,7 @@ class WorkspaceRole(str, Enum):
     VIEWER = "viewer"
 
 
-class MembershipStatus(str, Enum):
+class MembershipStatus(StrEnum):
     """Workspace membership lifecycle."""
 
     ACTIVE = "active"
@@ -35,7 +35,7 @@ class MembershipStatus(str, Enum):
     SUSPENDED = "suspended"
 
 
-class WorkspacePermission(str, Enum):
+class WorkspacePermission(StrEnum):
     """Backend operations protected by workspace authorization."""
 
     READ_WORKSPACE = "read_workspace"
@@ -80,7 +80,6 @@ class AuthenticatedPrincipal(BaseModel):
         if len(workspace_ids) != len(set(workspace_ids)):
             raise ValueError("A principal cannot have duplicate memberships for one workspace")
         return self
-
 
 
 class VerifiedExternalIdentity(BaseModel):
