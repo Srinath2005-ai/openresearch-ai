@@ -4,6 +4,7 @@ import json
 
 from openresearch.contracts.research import ResearchPlan, ResearchRequest
 from openresearch.llm.base import StructuredChatModel
+from openresearch.llm.gateway import HybridModelGateway, ModelRequestContext
 
 _SYSTEM_PROMPT = """You are the research-planning component of OpenResearch AI.
 
@@ -29,8 +30,13 @@ class ResearchPlanner:
     def __init__(self, model: StructuredChatModel) -> None:
         self._model = model
 
-    async def create_plan(self, request: ResearchRequest) -> ResearchPlan:
-        """Generate one typed research plan from a validated user request."""
+    async def create_plan(
+        self,
+        request: ResearchRequest,
+        *,
+        model_context: ModelRequestContext | None = None,
+    ) -> ResearchPlan:
+        """Generate one typed research plan under the case's trusted model policy."""
         user_prompt = json.dumps(
             request.model_dump(mode="json"),
             ensure_ascii=False,
@@ -41,6 +47,13 @@ class ResearchPlanner:
             + "\nRequired JSON schema (follow this structure exactly):\n"
             + json.dumps(ResearchPlan.model_json_schema(), ensure_ascii=False, sort_keys=True)
         )
+        if isinstance(self._model, HybridModelGateway):
+            return await self._model.complete_json(
+                system_prompt=schema_prompt,
+                user_prompt=user_prompt,
+                response_model=ResearchPlan,
+                context=model_context,
+            )
         return await self._model.complete_json(
             system_prompt=schema_prompt,
             user_prompt=user_prompt,
