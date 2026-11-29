@@ -85,7 +85,7 @@ This agent session had no repository checkout mounted in the execution container
 |---|---|
 | uv sync --extra dev | NOT RUN — no local checkout; dependency installation not attempted |
 | uv run pytest | NOT RUN — no local checkout |
-| uv run pytest tests/integration/test_conversation_case_isolation.py tests/integration/test_docking_approval_provenance.py tests/security/test_api_authorization.py | NOT RUN — no local checkout |
+| uv run pytest tests/integration/test_conversation_case_isolation.py tests/integration/test_docking_approval_provenance.py tests/integration/test_voice_api_errors.py tests/security/test_api_authorization.py | NOT RUN — no local checkout |
 | uv run ruff check . | NOT RUN — no local checkout |
 | uv run ruff format --check . | NOT RUN — no local checkout |
 | cd frontend && npm install && npm run typecheck && npm run build | NOT RUN — no local checkout |
