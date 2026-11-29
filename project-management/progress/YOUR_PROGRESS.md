@@ -159,7 +159,7 @@ Implemented on `feat/hybrid-supervised-multiuser-architecture`:
 
 ## Adopted product roadmap — 2026-11-29
 
-**Accepted decisions:** biomedical-first research scope (all diseases and biomedical study types), React + TypeScript + Vite as the primary frontend, hybrid cloud/local model infrastructure. The nine-phase order is recorded in [INTEGRATION_PLAN.md](../INTEGRATION_PLAN.md) and ADR 0004.
+**Accepted decisions:** biomedical-first research scope (all diseases and biomedical study types), React + TypeScript + Vite as the primary frontend, hybrid cloud/local model infrastructure. The nine-phase order is recorded in [INTEGRATION_PLAN.md](../INTEGRATION_PLAN.md) and ADR 0005.
 
 **Phase 1 React vertical slice — implementation committed, local validation pending**
 - Added `frontend/` with React 19.3, TypeScript and Vite 8.4.
