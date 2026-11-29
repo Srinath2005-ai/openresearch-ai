@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from openresearch.contracts.model import ModelDataPolicy
 from openresearch.contracts.research import ResearchRequest
 
 SourceType = Literal[
@@ -36,10 +37,12 @@ class ResearchCaseInput(ResearchRequest):
 
 
 class ResearchCaseRecord(ResearchCaseInput):
-    """Persisted research case with a stable identifier."""
+    """Persisted research case with a stable identifier and model-data policy."""
 
     research_id: UUID = Field(default_factory=uuid4)
     created_at: datetime
+    model_data_policy: ModelDataPolicy = ModelDataPolicy.LOCAL_ONLY
+    approved_cloud_providers: list[str] = Field(default_factory=list)
 
 
 class SourceInput(BaseModel):
