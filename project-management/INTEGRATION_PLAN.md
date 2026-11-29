@@ -2,7 +2,7 @@
 
 **Status:** Adopted execution baseline v1.0  
 **Last updated:** 2026-11-29  
-**Product decisions:** [ADR 0003](decisions/0003-hybrid-supervised-multiuser-architecture.md) and [ADR 0004](decisions/0004-nine-phase-react-biomedical-hybrid-roadmap.md)
+**Product decisions:** [ADR 0003](decisions/0003-hybrid-supervised-multiuser-architecture.md) and [ADR 0005](decisions/0005-nine-phase-react-biomedical-hybrid-roadmap.md)
 
 ## Adopted product decisions
 
