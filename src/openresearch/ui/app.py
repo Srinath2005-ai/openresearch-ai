@@ -1273,14 +1273,9 @@ with tabs[5]:
 
                 amendments_response = api_request(
                     "GET",
-                    (
-                        f"/api/v1/research/evidence/{item['evidence_id']}"
-                        "/classification-amendments"
-                    ),
+                    (f"/api/v1/research/evidence/{item['evidence_id']}/classification-amendments"),
                 )
-                amendments = (
-                    amendments_response.json() if amendments_response is not None else []
-                )
+                amendments = amendments_response.json() if amendments_response is not None else []
                 if amendments:
                     st.markdown("**Classification amendment history**")
                     for event in amendments:
@@ -1295,9 +1290,7 @@ with tabs[5]:
                     f"/api/v1/research/evidence/{item['evidence_id']}/reviews",
                 )
                 review_events = (
-                    review_events_response.json()
-                    if review_events_response is not None
-                    else []
+                    review_events_response.json() if review_events_response is not None else []
                 )
                 if review_events:
                     st.markdown("**Review history**")
@@ -1326,10 +1319,7 @@ with tabs[5]:
                         else:
                             amended = api_json(
                                 "PATCH",
-                                (
-                                    f"/api/v1/research/evidence/{item['evidence_id']}"
-                                    "/classification"
-                                ),
+                                (f"/api/v1/research/evidence/{item['evidence_id']}/classification"),
                                 json={
                                     "claim_type": corrected_type,
                                     "note": amendment_note.strip(),
