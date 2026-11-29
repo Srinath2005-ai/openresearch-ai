@@ -76,13 +76,16 @@ Install the application, UI, development, and optional omics dependencies:
 
     uv sync --extra dev --extra app --extra omics
 
-Configure the OpenAI-compatible chat model in the shell that starts the API:
+Configure a local OpenAI-compatible chat model in the shell that starts the API:
 
-    export OPENRESEARCH_LLM_BASE_URL="http://localhost:11434/v1"
-    export OPENRESEARCH_LLM_MODEL="<model-name-served-by-your-endpoint>"
-    export OPENRESEARCH_LLM_API_KEY=""
+    export OPENRESEARCH_LOCAL_LLM_BASE_URL="http://localhost:11434/v1"
+    export OPENRESEARCH_LOCAL_LLM_MODEL="<model-name-served-by-your-endpoint>"
+    export OPENRESEARCH_LOCAL_LLM_TASKS="quick_chat"
+    export OPENRESEARCH_DEFAULT_MODEL_DATA_POLICY="local_only"
 
-For hosted or local models, use the exact base URL and model identifier exposed by the provider. Never commit provider credentials.
+For a cloud provider, configure `OPENRESEARCH_CLOUD_LLM_BASE_URL`, `OPENRESEARCH_CLOUD_LLM_MODEL`, and its API key in your local environment or secret manager. Cloud use is disabled until configured and permitted by the research-case data policy. Use the exact endpoint/model identifier exposed by the provider. Never commit provider credentials.
+
+The older `OPENRESEARCH_LLM_BASE_URL` and `OPENRESEARCH_LLM_MODEL` variables remain supported for compatibility; the explicit local/cloud variables are preferred.
 
 ### Enable microphone input and spoken replies
 
