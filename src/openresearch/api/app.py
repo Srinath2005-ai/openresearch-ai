@@ -1,12 +1,14 @@
 """FastAPI application for research planning and the local evidence ledger."""
 
+import asyncio
+import json
 import os
 from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from starlette.concurrency import run_in_threadpool
 
@@ -44,11 +46,8 @@ from openresearch.docking.vina import (
     DockingExecutionError,
 )
 from openresearch.literature.pubmed import PubMedClient, PubMedError
-from openresearch.llm.openai_compatible import (
-    ModelConfigurationError,
-    ModelGatewayError,
-    OpenAICompatibleChatModel,
-)
+from openresearch.llm.gateway import HybridModelGateway
+from openresearch.llm.openai_compatible import ModelConfigurationError, ModelGatewayError
 from openresearch.omics.deseq2 import OmicsDependencyError, OmicsInputError, run_deseq2
 from openresearch.omics.pathways import (
     PathwayAnalysisError,
@@ -91,6 +90,96 @@ class HealthResponse(BaseModel):
     scientific_execution_enabled: bool
 
 
+def _build_conversation_context(
+    evidence_store: SQLiteEvidenceStore,
+    execution_store: SQLiteExecutionStore,
+    research_id: UUID | None,
+) -> str | None:
+    """Build a bounded, read-only snapshot for the conversation model."""
+    if research_id is None:
+        return None
+    case = next(
+        (item for item in evidence_store.list_cases(limit=200) if item.research_id == research_id),
+        None,
+    )
+    if case is None:
+        return None
+
+    evidence_header = (
+        "Saved evidence records (claim paraphrases; not independently verified facts):"
+    )
+    constraints_summary = ", ".join(case.constraints) or "none supplied"
+    context_lines = [
+        "Current research case (persisted application state):",
+        f"Research question: {case.question}",
+        f"Discipline: {case.discipline or 'not specified'}",
+        f"Context: {case.context or 'not supplied'}",
+        f"Constraints: {constraints_summary}",
+        "",
+        evidence_header,
+    ]
+    evidence_records = evidence_store.list_evidence(research_id=case.research_id, limit=15)
+    source_records = evidence_store.list_sources(limit=500)
+    sources_by_id = {source.source_id: source for source in source_records}
+    if not evidence_records:
+        context_lines.append("No claim-level evidence records are saved.")
+    for evidence in evidence_records:
+        source = sources_by_id.get(evidence.source_id)
+        source_title = source.title if source else str(evidence.source_id)
+        source_identifier = (
+            source.doi or source.pmid or str(source.url) if source else str(evidence.source_id)
+        )
+        context_lines.extend(
+            [
+                (
+                    f"- Claim: {evidence.claim_text[:900]} "
+                    f"[{evidence.claim_type}; {evidence.direction}; "
+                    f"review={evidence.review_status}]"
+                ),
+                (
+                    f"  Source: {source_title}; identifier={source_identifier}; "
+                    f"locator={evidence.source_locator}"
+                ),
+                (
+                    f"  Study design: {evidence.study_design}; "
+                    f"assessment={evidence.assessment_level}; "
+                    f"limitations={'; '.join(evidence.limitations[:5])}"
+                ),
+            ]
+        )
+    context_lines.extend(["", "Recent execution runs and artifacts:"])
+    recent_runs = execution_store.list_runs(research_id=case.research_id, limit=5)
+    if not recent_runs:
+        context_lines.append("No research runs have been saved.")
+    for research_run in recent_runs:
+        context_lines.append(
+            f"- Run {research_run.run_id}: {research_run.title}; status={research_run.status}"
+        )
+        for step in research_run.steps[:10]:
+            step_operation = step.execution_operation or "planning-only"
+            context_lines.append(
+                f"  - {step.title}; operation={step_operation}; "
+                f"status={step.status}; approval={step.approval_status}"
+            )
+            if step.output_manifest:
+                context_lines.append(
+                    "    Recorded output manifest: " + str(step.output_manifest)[:1_000]
+                )
+        for artifact in execution_store.list_artifacts(research_run.run_id)[-5:]:
+            context_lines.append(
+                f"  - Artifact: {artifact.name}; kind={artifact.kind}; "
+                f"sha256={artifact.sha256}; bytes={artifact.size_bytes}"
+            )
+    context_lines.extend(
+        [
+            "",
+            "Interpretation rule: evidence review status is a curation state, not a scientific "
+            "truth label. Run completion is technical status, not proof of scientific validity.",
+        ]
+    )
+    return "\n".join(context_lines)[:16_000]
+
+
 def create_app(
     planner: ResearchPlanner | None = None,
     *,
@@ -98,6 +187,7 @@ def create_app(
     pubmed_client: PubMedClient | None = None,
     execution_store: SQLiteExecutionStore | None = None,
     conversation_agent: ResearchConversationAgent | None = None,
+    model_gateway: HybridModelGateway | None = None,
     voice_service: OpenAICompatibleVoice | None = None,
     geo_client: GeoClient | None = None,
     protein_client: ProteinStructureClient | None = None,
@@ -107,10 +197,10 @@ def create_app(
 ) -> FastAPI:
     """Create an application with injectable model and persistence dependencies."""
     configured_planner = planner
-    configured_model = None
-    if load_from_environment:
+    configured_model = model_gateway
+    if configured_model is None and load_from_environment:
         try:
-            configured_model = OpenAICompatibleChatModel.from_env()
+            configured_model = HybridModelGateway.from_env()
         except ModelConfigurationError:
             configured_model = None
     if configured_planner is None and configured_model is not None:
@@ -148,6 +238,7 @@ def create_app(
             configured_voice = None
 
     app.state.planner = configured_planner
+    app.state.model_gateway = configured_model
     app.state.conversation_agent = configured_conversation_agent
     app.state.evidence_store = configured_store
     app.state.execution_store = configured_execution_store
@@ -296,102 +387,11 @@ def create_app(
                 request.content,
                 request.modality,
             )
-            context = None
-            if conversation.research_id is not None:
-                cases = app.state.evidence_store.list_cases(limit=200)
-                case = next(
-                    (item for item in cases if item.research_id == conversation.research_id),
-                    None,
-                )
-                if case is not None:
-                    evidence_header = (
-                        "Saved evidence records (claim paraphrases; not independently "
-                        "verified facts):"
-                    )
-                    constraints_summary = ", ".join(case.constraints) or "none supplied"
-                    context_lines = [
-                        "Current research case (persisted application state):",
-                        f"Research question: {case.question}",
-                        f"Discipline: {case.discipline or 'not specified'}",
-                        f"Context: {case.context or 'not supplied'}",
-                        f"Constraints: {constraints_summary}",
-                        "",
-                        evidence_header,
-                    ]
-                    evidence_records = app.state.evidence_store.list_evidence(
-                        research_id=case.research_id,
-                        limit=15,
-                    )
-                    source_records = app.state.evidence_store.list_sources(limit=500)
-                    sources_by_id = {source.source_id: source for source in source_records}
-                    if not evidence_records:
-                        context_lines.append("No claim-level evidence records are saved.")
-                    for evidence in evidence_records:
-                        source = sources_by_id.get(evidence.source_id)
-                        source_title = source.title if source else str(evidence.source_id)
-                        source_identifier = (
-                            source.doi or source.pmid or str(source.url)
-                            if source
-                            else str(evidence.source_id)
-                        )
-                        context_lines.extend(
-                            [
-                                (
-                                    f"- Claim: {evidence.claim_text[:900]} "
-                                    f"[{evidence.claim_type}; {evidence.direction}; "
-                                    f"review={evidence.review_status}]"
-                                ),
-                                (
-                                    f"  Source: {source_title}; identifier={source_identifier}; "
-                                    f"locator={evidence.source_locator}"
-                                ),
-                                (
-                                    f"  Study design: {evidence.study_design}; "
-                                    f"assessment={evidence.assessment_level}; "
-                                    f"limitations={'; '.join(evidence.limitations[:5])}"
-                                ),
-                            ]
-                        )
-                    context_lines.extend(["", "Recent execution runs and artifacts:"])
-                    recent_runs = app.state.execution_store.list_runs(
-                        research_id=case.research_id,
-                        limit=5,
-                    )
-                    if not recent_runs:
-                        context_lines.append("No research runs have been saved.")
-                    for research_run in recent_runs:
-                        context_lines.append(
-                            f"- Run {research_run.run_id}: {research_run.title}; "
-                            f"status={research_run.status}"
-                        )
-                        for step in research_run.steps[:10]:
-                            step_operation = step.execution_operation or "planning-only"
-                            step_summary = (
-                                f"  - {step.title}; operation={step_operation}; "
-                                f"status={step.status}; approval={step.approval_status}"
-                            )
-                            context_lines.append(step_summary)
-                            if step.output_manifest:
-                                output_summary = (
-                                    "    Recorded output manifest: "
-                                    + str(step.output_manifest)[:1_000]
-                                )
-                                context_lines.append(output_summary)
-                        artifacts = app.state.execution_store.list_artifacts(research_run.run_id)
-                        for artifact in artifacts[-5:]:
-                            context_lines.append(
-                                f"  - Artifact: {artifact.name}; kind={artifact.kind}; "
-                                f"sha256={artifact.sha256}; bytes={artifact.size_bytes}"
-                            )
-                    context_lines.extend(
-                        [
-                            "",
-                            "Interpretation rule: evidence review status is a curation state, "
-                            "not a scientific truth label. Run completion is technical status, "
-                            "not proof of scientific validity.",
-                        ]
-                    )
-                    context = "\n".join(context_lines)[:16_000]
+            context = _build_conversation_context(
+                app.state.evidence_store,
+                app.state.execution_store,
+                conversation.research_id,
+            )
             messages = app.state.execution_store.list_chat_messages_for_model(
                 conversation_id, limit=20
             )
@@ -409,6 +409,69 @@ def create_app(
             raise HTTPException(status_code=502, detail=str(exc)) from exc
         except RuntimeError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    @app.post("/api/v1/conversations/{conversation_id}/messages/stream")
+    async def stream_conversation_message(
+        conversation_id: UUID,
+        request: ConversationMessageInput,
+    ):
+        """Stream assistant deltas as Server-Sent Events and persist only complete replies."""
+        if app.state.conversation_agent is None:
+            raise HTTPException(status_code=503, detail="Conversation model is not configured.")
+        if not hasattr(app.state.conversation_agent, "reply_stream"):
+            raise HTTPException(
+                status_code=501,
+                detail="The configured conversation agent does not support streaming.",
+            )
+        try:
+            conversation = app.state.execution_store.get_conversation(conversation_id)
+            app.state.execution_store.add_message(
+                conversation_id,
+                "user",
+                request.content,
+                request.modality,
+            )
+            context = _build_conversation_context(
+                app.state.evidence_store,
+                app.state.execution_store,
+                conversation.research_id,
+            )
+            messages = app.state.execution_store.list_chat_messages_for_model(
+                conversation_id, limit=20
+            )
+        except WorkflowNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+        async def event_stream():
+            chunks: list[str] = []
+            try:
+                async for chunk in app.state.conversation_agent.reply_stream(
+                    messages,
+                    research_context=context,
+                ):
+                    if chunk:
+                        chunks.append(chunk)
+                        yield "data: " + json.dumps({"token": chunk}, ensure_ascii=False) + "\n\n"
+                reply = "".join(chunks).strip()
+                if not reply:
+                    yield 'event: error\ndata: {"detail":"The model returned an empty response."}\n\n'
+                    return
+                app.state.execution_store.add_message(
+                    conversation_id, "assistant", reply, "text"
+                )
+                yield 'event: done\ndata: {"saved":true}\n\n'
+            except asyncio.CancelledError:
+                # A disconnected client cancels the generator and closes the provider stream.
+                raise
+            except (ModelGatewayError, RuntimeError) as exc:
+                detail = str(exc).replace("\n", " ")[:500]
+                yield "event: error\ndata: " + json.dumps({"detail": detail}) + "\n\n"
+
+        return StreamingResponse(
+            event_stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     @app.post("/api/v1/voice/transcriptions")
     async def transcribe_voice(request: Request):
