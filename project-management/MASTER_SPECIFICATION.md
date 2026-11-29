@@ -42,11 +42,13 @@ For every research task, the platform should answer:
 
 ## 4. Accepted product decisions
 
-The accepted decisions are recorded in [ADR 0003](decisions/0003-hybrid-supervised-multiuser-architecture.md).
+The accepted decisions are recorded in [ADR 0003](decisions/0003-hybrid-supervised-multiuser-architecture.md) and [ADR 0004](decisions/0004-nine-phase-react-biomedical-hybrid-roadmap.md).
 
 | Dimension | Decision | Implementation meaning |
 |---|---|---|
-| Model deployment | Hybrid | Central provider-neutral gateway routes to approved cloud or local models under project data policies |
+| Research scope | Biomedical first | Support diseases and biomedical study designs through domain profiles; extend to other sciences only with independent evaluation |
+| Frontend | React + TypeScript + Vite | Primary product UI; retain Streamlit until tested workflow parity |
+| Model deployment | Hybrid | Provider-neutral gateway routes to approved, evaluated cloud or local models under project data policies |
 | Autonomy | Supervised | The agent plans and works through registered tools; policy gates and human approvals control consequential actions |
 | Target users | Individuals and teams | Personal workspaces plus organisation workspaces, shared projects, and backend-enforced roles |
 
@@ -60,13 +62,13 @@ The repository remains a single-owner software project. Product multi-tenancy do
 - Claiming universal scientific competence from one benchmark.
 - Treating model-generated content, predicted structures, expression associations, or docking scores as experimental proof.
 - Sending private research data to cloud providers without explicit project-level permission.
-- Building a complex frontend before the backend contracts and first reliable research workflow are established.
+- Rewriting the current backend or deleting Streamlit before the React frontend reaches tested feature parity.
 
 ## 6. Application architecture
 
 Start with a Python modular monolith and explicit package boundaries.
 
-- **UI:** Streamlit for the initial research workspace. Consider a React/Next.js frontend only after multi-user interaction requirements are proven.
+- **UI:** React + TypeScript + Vite is the primary product frontend. Keep the existing Streamlit application available during migration and remove it only after workflow parity is tested.
 - **API:** FastAPI for conversations, projects, requests, approvals, files, and task status.
 - **Identity and tenancy:** authenticated users, personal workspaces, organisations, memberships, roles, and project-level authorization.
 - **Conversation:** a low-latency path for streaming answers and follow-up questions.
