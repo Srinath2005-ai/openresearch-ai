@@ -493,14 +493,9 @@ def create_app(
                         yield "data: " + json.dumps({"token": chunk}, ensure_ascii=False) + "\n\n"
                 reply = "".join(chunks).strip()
                 if not reply:
-                    yield (
-                        'event: error\n'
-                        'data: {"detail":"The model returned an empty response."}\n\n'
-                    )
+                    yield 'event: error\ndata: {"detail":"The model returned an empty response."}\n\n'
                     return
-                app.state.execution_store.add_message(
-                    conversation_id, "assistant", reply, "text"
-                )
+                app.state.execution_store.add_message(conversation_id, "assistant", reply, "text")
                 yield 'event: done\ndata: {"saved":true}\n\n'
             except asyncio.CancelledError:
                 # A disconnected client cancels the generator and closes the provider stream.
