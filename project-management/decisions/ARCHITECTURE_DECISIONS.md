@@ -31,6 +31,13 @@ Record significant decisions with date, status, context, decision, alternatives,
 - **Decision:** Assess research capability and evidence quality without assuming OSMR is causal or therapeutically valid.
 - **Consequences:** Reports must present uncertainty, counterevidence, and limits of computational evidence.
 
+## ADR-0006 — Plugin-based modular monolith
+- **Status:** Accepted
+- **Date:** 2026-11-29
+- **Context:** The platform needs independently developed, optional research capabilities without introducing a microservice per feature or permitting untrusted runtime code.
+- **Decision:** Keep one FastAPI modular monolith; core owns identity, authorization, data policy, orchestration, approvals, audit and shared contracts. Built-in plugins register typed tools, namespaced routes and statically compiled React components through approved extension slots. Third-party code installation is deferred until package trust and isolation controls exist. See [PLUGIN_ARCHITECTURE.md](../PLUGIN_ARCHITECTURE.md).
+- **Consequences:** Plugin-specific work can proceed in isolated folders and branches after the shared contract is agreed; the core remains authoritative for policy and execution.
+
 ## ADR-0005 — Nine-phase React, biomedical-first, hybrid product roadmap
 - **Status:** Accepted
 - **Date:** 2026-11-29
