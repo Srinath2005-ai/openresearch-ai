@@ -79,3 +79,65 @@ class AuthenticatedPrincipal(BaseModel):
         if len(workspace_ids) != len(set(workspace_ids)):
             raise ValueError("A principal cannot have duplicate memberships for one workspace")
         return self
+
+
+
+class VerifiedExternalIdentity(BaseModel):
+    """Identity claims after successful validation by a trusted OIDC provider.
+
+    This is an internal input contract. Never accept it directly from a public API
+    request; the authentication adapter must validate signature, issuer, audience,
+    expiry, and nonce/state before constructing it.
+    """
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    issuer: AnyHttpUrl
+    subject: str = Field(min_length=1, max_length=255)
+    display_name: str | None = Field(default=None, max_length=200)
+
+
+class UserRecord(BaseModel):
+    """Locally persisted account linked to one external identity subject."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    user_id: UUID
+    issuer: AnyHttpUrl
+    subject: str
+    display_name: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class WorkspaceRecord(BaseModel):
+    """Persisted personal or organisation workspace."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    workspace_id: UUID
+    kind: WorkspaceKind
+    name: str = Field(min_length=2, max_length=120)
+    created_by: UUID
+    created_at: datetime
+
+
+class WorkspaceMembershipRecord(BaseModel):
+    """Persisted membership with its stable database identity and audit timestamp."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    membership_id: UUID
+    workspace_id: UUID
+    user_id: UUID
+    role: WorkspaceRole
+    status: MembershipStatus
+    created_at: datetime
+
+
+class OrganizationCreateRequest(BaseModel):
+    """Validated organisation workspace name."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str = Field(min_length=2, max_length=120)
