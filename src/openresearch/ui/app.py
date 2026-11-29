@@ -78,24 +78,77 @@ def ensure_conversation(research_id: str | None) -> str | None:
     return created["conversation_id"]
 
 
+def stream_chat_tokens(
+    conversation_id: str,
+    message: str,
+    voice_input: bool = False,
+):
+    """Yield SSE text deltas from the API while the provider is generating."""
+    payload = {
+        "content": message,
+        "modality": "voice_transcription" if voice_input else "text",
+    }
+    try:
+        with httpx.stream(
+            "POST",
+            f"{API_URL}/api/v1/conversations/{conversation_id}/messages/stream",
+            json=payload,
+            timeout=120.0,
+        ) as response:
+            if response.is_error:
+                try:
+                    detail = response.json().get("detail", response.text)
+                except ValueError:
+                    detail = response.text
+                raise RuntimeError(
+                    f"Conversation stream failed ({response.status_code}): {str(detail)[:800]}"
+                )
+            current_event = ""
+            for line in response.iter_lines():
+                if line.startswith("event:"):
+                    current_event = line[6:].strip()
+                elif line.startswith("data:"):
+                    raw = line[5:].strip()
+                    if not raw:
+                        continue
+                    try:
+                        event_data = json.loads(raw)
+                    except ValueError as exc:
+                        raise RuntimeError("The API returned malformed streaming data.") from exc
+                    if current_event == "error":
+                        raise RuntimeError(
+                            str(event_data.get("detail", "The model stream failed."))[:800]
+                        )
+                    if current_event == "done":
+                        return
+                    token = event_data.get("token")
+                    if isinstance(token, str) and token:
+                        yield token
+                    current_event = ""
+    except httpx.TimeoutException as exc:
+        raise RuntimeError("The model response timed out. Try again.") from exc
+    except httpx.HTTPError as exc:
+        raise RuntimeError(f"Could not read the conversation stream: {exc}") from exc
+
+
 def send_chat_message(conversation_id: str, message: str, voice_input: bool = False) -> None:
-    response = api_json(
-        "POST",
-        f"/api/v1/conversations/{conversation_id}/messages",
-        json={
-            "content": message,
-            "modality": "voice_transcription" if voice_input else "text",
-        },
-    )
-    if not isinstance(response, dict):
-        return
-    reply = response["message"]["content"]
     st.session_state["last_reply_audio"] = None
+    with st.chat_message("user"):
+        st.markdown(message)
+    with st.chat_message("assistant"):
+        try:
+            reply = st.write_stream(
+                stream_chat_tokens(conversation_id, message, voice_input=voice_input)
+            )
+        except RuntimeError as exc:
+            st.error(str(exc))
+            return
+    reply = reply if isinstance(reply, str) else ""
     st.session_state["last_reply_text"] = reply
     should_speak = st.session_state.get("speak_replies", False) and st.session_state.get(
         "voice_configured", False
     )
-    if should_speak:
+    if should_speak and reply:
         speech = api_request(
             "POST",
             "/api/v1/voice/speech",
