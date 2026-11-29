@@ -493,7 +493,10 @@ def create_app(
                         yield "data: " + json.dumps({"token": chunk}, ensure_ascii=False) + "\n\n"
                 reply = "".join(chunks).strip()
                 if not reply:
-                    yield (\n                        'event: error\\n'\n                        'data: {"detail":"The model returned an empty response."}\\n\\n'\n                    )
+                    yield (
+                        'event: error\n'
+                        'data: {"detail":"The model returned an empty response."}\n\n'
+                    )
                     return
                 app.state.execution_store.add_message(
                     conversation_id, "assistant", reply, "text"
