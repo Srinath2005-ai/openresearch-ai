@@ -341,3 +341,49 @@ def test_voice_api_returns_clear_unconfigured_response(tmp_path) -> None:
     assert transcription.status_code == 503
     assert "OPENRESEARCH_AUDIO_BASE_URL" in transcription.json()["detail"]
     assert speech.status_code == 503
+
+
+class StreamingStubConversationAgent:
+    async def reply(self, messages, *, research_context=None):
+        return "A complete fallback reply."
+
+    async def reply_stream(self, messages, *, research_context=None):
+        assert messages[-1]["role"] == "user"
+        yield "The answer "
+        yield "arrives in chunks."
+
+
+def test_conversation_stream_returns_sse_and_persists_complete_reply(tmp_path) -> None:
+    app = create_app(
+        load_from_environment=False,
+        database_path=tmp_path / "stream.sqlite3",
+        conversation_agent=StreamingStubConversationAgent(),
+    )
+    conversation = request_api(
+        app,
+        "POST",
+        "/api/v1/conversations",
+        {"title": "Streaming test"},
+    )
+    conversation_id = conversation.json()["conversation_id"]
+
+    response = request_api(
+        app,
+        "POST",
+        f"/api/v1/conversations/{conversation_id}/messages/stream",
+        {"content": "Show me streaming", "modality": "text"},
+    )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert '"token": "The answer "' in response.text
+    assert '"token": "arrives in chunks."' in response.text
+    assert 'event: done' in response.text
+
+    history = request_api(
+        app,
+        "GET",
+        f"/api/v1/conversations/{conversation_id}/messages",
+    )
+    assert [item["role"] for item in history.json()] == ["user", "assistant"]
+    assert history.json()[-1]["content"] == "The answer arrives in chunks."
