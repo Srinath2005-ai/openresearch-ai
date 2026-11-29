@@ -2,7 +2,6 @@ import { createElement, Fragment } from "react";
 import type { ReactNode } from "react";
 import { frontendPluginRegistry, resolvePluginContributions } from "../../plugins/registry.ts";
 import type {
-  FrontendPlugin,
   PluginLifecycleState,
   PluginRuntimeStatus,
   PluginSlotProps,
@@ -23,7 +22,7 @@ function messageForState(
       role: state === "failed" ? "alert" : "status",
       "data-plugin-state": state,
     },
-    createElement("strong", null, `${pluginName} â€” ${label}`),
+    createElement("strong", null, `${pluginName} - ${label}`),
     createElement("p", null, message),
   );
 }
@@ -34,13 +33,6 @@ function EmptySlot({ message }: { message: string }): ReactNode {
     { className: "plugin-slot__empty", role: "status" },
     message,
   );
-}
-
-function pluginName(
-  plugin: FrontendPlugin | undefined,
-  status: PluginRuntimeStatus,
-): string {
-  return plugin?.name ?? status.plugin_id;
 }
 
 function renderSettingsEntries(
@@ -114,7 +106,7 @@ function renderSettingsEntries(
     );
   });
 
-  return creatElement("v", { className: "plugin-slot__settings" }, ...rows);
+  return createElement("div", { className: "plugin-slot__settings" }, ...rows);
 }
 
 /** Renders a previously resolved, allowlisted contribution or its safe gate state. */
@@ -133,7 +125,7 @@ export function PluginContributionRenderer({
     );
   }
 
-  return creatElement(entry.contribution.component, {
+  return createElement(entry.contribution.component, {
     project,
     plugin: entry.plugin,
     runtime: entry.runtime,
@@ -149,7 +141,7 @@ export function PluginSlot({ name, emptyMessage }: PluginSlotProps) {
     return createElement(
       "div",
       { className: "plugin-slot__loading", role: "status", "aria-live": "polite" },
-      "Loading plugin availabilityx (‚,
+      "Loading plugin availability...",
     );
   }
 
