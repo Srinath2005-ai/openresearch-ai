@@ -6,7 +6,7 @@
 
 ## 1. Architectural style
 
-Start with a **modular monolith**: one deployable Python application with explicit package boundaries and shared, versioned contracts. Do not create a network service for every module. Extract a service only when measured scaling, isolation, deployment, or operational needs justify the cost.
+Start with a **modular monolith**: one deployable Python application with explicit package boundaries and shared, versioned contracts. Do not create a network service for every module. Extract a service only when measured scaling, isolation, deployment, or operational needs justify the cost. Deliver feature capabilities through the [plugin-based modular monolith contract](PLUGIN_ARCHITECTURE.md): the core owns policy and lifecycle, while built-in plugins contribute typed tools, namespaced routes, and compiled React UI.
 
 Adopt **React + TypeScript** as the primary product frontend, built with Vite and connected to FastAPI through typed HTTP/SSE clients. Keep the existing Streamlit application running as a legacy/alternate interface until React reaches tested feature parity for current research workflows. Do not rewrite backend business logic in the browser. Use a same-origin development proxy rather than permissive cross-origin settings.
 
