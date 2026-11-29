@@ -1219,14 +1219,126 @@ with tabs[5]:
                     st.rerun()
         else:
             st.info("Save a PubMed source before adding a claim.")
+        sources_by_id = {source["source_id"]: source for source in sources}
+        claim_types = [
+            "observation",
+            "association",
+            "mechanistic_hypothesis",
+            "causal_claim",
+            "negative_result",
+            "methodological",
+        ]
         for item in evidence:
+            source = sources_by_id.get(item["source_id"])
             with st.expander(f"{item['review_status'].upper()} · {item['claim_text'][:100]}"):
+                st.markdown("**Paraphrased evidence claim**")
                 st.write(item["claim_text"])
                 st.caption(
-                    f"{item['claim_type']} · {item['direction']} · "
-                    f"{item['study_design']} · {item['source_locator']}"
+                    f"Classification: {item['claim_type']} · "
+                    f"Relationship: {item['direction']} · "
+                    f"Review status: {item['review_status']}"
                 )
+                st.write(f"**Study design:** {item['study_design']}")
+                if item.get("organism_or_population"):
+                    st.write(f"**Population:** {item['organism_or_population']}")
+                if item.get("method_summary"):
+                    st.write(f"**Method:** {item['method_summary']}")
+                st.write(f"**Source locator:** {item['source_locator']}")
+                st.write(f"**Assessment:** {item['assessment_level']}")
+                if item.get("assessment_basis"):
+                    st.write(f"**Assessment basis:** {item['assessment_basis']}")
+                if source:
+                    st.markdown(f"**Source:** {source['title']}")
+                    identifiers = []
+                    if source.get("pmid"):
+                        identifiers.append(f"PMID {source['pmid']}")
+                    if source.get("doi"):
+                        identifiers.append(f"DOI {source['doi']}")
+                    if source.get("publication_year"):
+                        identifiers.append(str(source["publication_year"]))
+                    if source.get("journal_or_repository"):
+                        identifiers.append(source["journal_or_repository"])
+                    if identifiers:
+                        st.caption(" · ".join(identifiers))
+                    if source.get("url"):
+                        st.markdown(f"[Open source record]({source['url']})")
+                    st.caption(
+                        f"Access level: {source['access_level']} · "
+                        f"{source.get('license_or_terms') or 'Reuse terms not recorded'}"
+                    )
+                if item.get("limitations"):
+                    st.markdown("**Limitations recorded**")
+                    for limitation in item["limitations"]:
+                        st.markdown(f"- {limitation}")
+
+                amendments_response = api_request(
+                    "GET",
+                    (
+                        f"/api/v1/research/evidence/{item['evidence_id']}"
+                        "/classification-amendments"
+                    ),
+                )
+                amendments = (
+                    amendments_response.json() if amendments_response is not None else []
+                )
+                if amendments:
+                    st.markdown("**Classification amendment history**")
+                    for event in amendments:
+                        st.caption(
+                            f"{event['previous_claim_type']} → {event['new_claim_type']} · "
+                            f"{event['created_at']}"
+                        )
+                        st.write(event["note"])
+
+                review_events_response = api_request(
+                    "GET",
+                    f"/api/v1/research/evidence/{item['evidence_id']}/reviews",
+                )
+                review_events = (
+                    review_events_response.json()
+                    if review_events_response is not None
+                    else []
+                )
+                if review_events:
+                    st.markdown("**Review history**")
+                    for event in review_events:
+                        st.caption(
+                            f"{event['previous_status']} → {event['new_status']} · "
+                            f"{event['created_at']}"
+                        )
+                        if event.get("note"):
+                            st.write(event["note"])
+
                 if item["review_status"] == "unreviewed":
+                    with st.form(f"amend_classification_{item['evidence_id']}"):
+                        corrected_type = st.selectbox(
+                            "Correct classification",
+                            claim_types,
+                            index=claim_types.index(item["claim_type"]),
+                        )
+                        amendment_note = st.text_area("Reason for classification correction")
+                        save_amendment = st.form_submit_button("Save audited correction")
+                    if save_amendment:
+                        if corrected_type == item["claim_type"]:
+                            st.warning("Choose a different classification to record a correction.")
+                        elif len(amendment_note.strip()) < 3:
+                            st.error("Provide a correction reason of at least 3 characters.")
+                        else:
+                            amended = api_json(
+                                "PATCH",
+                                (
+                                    f"/api/v1/research/evidence/{item['evidence_id']}"
+                                    "/classification"
+                                ),
+                                json={
+                                    "claim_type": corrected_type,
+                                    "note": amendment_note.strip(),
+                                },
+                            )
+                            if isinstance(amended, dict):
+                                st.success("Classification corrected and amendment recorded.")
+                                st.rerun()
+
                     with st.form(f"evidence_review_{item['evidence_id']}"):
                         review_status = st.selectbox(
                             "Review decision",
