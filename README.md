@@ -6,6 +6,8 @@ OpenResearch AI is intended to help researchers turn a scientific question into 
 
 > **Project status:** Research workflow prototype. The current branch contains connected UI/API workflows for PubMed literature retrieval, GEO dataset discovery/download/inspection, differential expression and pathway analysis, UniProt/AlphaFold structure retrieval, optional AutoDock Vina execution, persistent approvals/run history/artifacts, report generation, and text/turn-based voice conversation. This is not yet a validated autonomous researcher or a production deployment.
 
+> **Target direction:** OpenResearch AI is evolving toward a disease-agnostic, study-design-aware research landscape engine. The target is to discover relevant work across declared scholarly sources, read legally accessible full text, extract source-located study evidence, compare findings, and report what was performed, explicitly not performed, not reported, inaccessible, or not found in the reviewed corpus. This is a roadmap capability, not a claim about the current implementation. See the [Universal Research Engine specification](project-management/UNIVERSAL_RESEARCH_ENGINE.md).
+
 ## What the current application can do
 
 ### Research planning and conversation
