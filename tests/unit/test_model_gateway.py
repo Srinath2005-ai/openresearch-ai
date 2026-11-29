@@ -89,7 +89,12 @@ def test_local_only_policy_blocks_cloud_provider():
         ]
     )
 
-    result = asyncio.run(gateway.complete_text(messages=[{"role": "user", "content": "Hello"}], system_prompt=""))
+    result = asyncio.run(
+        gateway.complete_text(
+            messages=[{"role": "user", "content": "Hello"}],
+            system_prompt="",
+        )
+    )
 
     assert result == "local answer"
     assert local.calls == 1
