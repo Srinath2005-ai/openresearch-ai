@@ -8,14 +8,18 @@
 
 Start with a **modular monolith**: one deployable Python application with explicit package boundaries and shared, versioned contracts. Do not create a network service for every module. Extract a service only when measured scaling, isolation, deployment, or operational needs justify the cost.
 
-Retain the existing FastAPI and Streamlit prototype as the first implementation surface. Do not rebuild the UI before backend contracts, tenancy, and execution semantics are stable.
+Adopt **React + TypeScript** as the primary product frontend, built with Vite and connected to FastAPI through typed HTTP/SSE clients. Keep the existing Streamlit application running as a legacy/alternate interface until React reaches tested feature parity for current research workflows. Do not rewrite backend business logic in the browser. Use a same-origin development proxy rather than permissive cross-origin settings.
+
+The first complete scientific domain pack is **biomedical research across diseases and study designs**. Domain-specific schemas and tools extend a common research/evidence core; OSMR remains one test case rather than an architectural constraint.
+
+Delivery follows the adopted [nine-phase roadmap](INTEGRATION_PLAN.md). Security, evaluation, privacy, and provenance are cross-cutting from the first phase even though hosted multi-user deployment is deferred.
 
 ## 2. Logical architecture
 
 ```text
 Individuals / organisation members
                  |
-          Streamlit UI (initial)
+          React UI (primary)
                  |
               FastAPI
                  |
@@ -192,7 +196,7 @@ All project artifacts are addressed through opaque IDs and verified project scop
 | State | Conversation turns and project snapshot | Durable task, steps, approvals, events, artifacts |
 | User control | Stop generation, ask follow-up | Review plan, approve, pause, cancel, revise |
 
-The UI should make the mode clear while allowing the researcher to move from a chat answer into a tracked task without re-entering the question.
+The React UI should make the mode clear while allowing the researcher to move from a chat answer into a tracked task without re-entering the question. It must display backend/model readiness, project data policy, real task state, errors, and streamed output without fabricating progress.
 
 ## 7. Security and trust boundaries
 
@@ -211,7 +215,7 @@ Required controls:
 
 ## 8. Deployment evolution
 
-1. **Local development:** Streamlit, FastAPI, SQLite, local artifacts, and optional cloud/local model adapters.
+1. **Local development:** React/Vite, FastAPI, SQLite, local artifacts, and optional cloud/local model adapters. Streamlit remains available during the React migration.
 2. **Controlled team pilot:** authenticated API, PostgreSQL, private artifact storage, tenant isolation, audit logging, backup/restore, and configured provider policy.
 3. **Hybrid institutional deployment:** private workers and local inference near restricted research data, with cloud model use only for explicitly approved content.
 4. **Scale:** add dedicated queues, durable workflow execution, GPU workers, and service extraction only in response to measured requirements.
@@ -239,6 +243,6 @@ Target package boundaries, implemented incrementally:
 
 ## 10. Technology choices and deferrals
 
-Keep Python, FastAPI, Pydantic, pytest and Ruff. Keep Streamlit during the first milestones. Continue the current compatible model adapter as a provider adapter; evolve it behind a gateway rather than replacing it with a vendor-specific SDK by default.
+Keep Python, FastAPI, Pydantic, pytest and Ruff. Use React + TypeScript + Vite for the primary frontend while retaining Streamlit until feature parity. Continue the current compatible model adapter as a provider adapter; evolve it behind a gateway rather than replacing it with a vendor-specific SDK by default.
 
 Use PostgreSQL before hosted multi-user pilots. Do not add Kubernetes, a microservice mesh, multiple agent frameworks, or a vector database by default. Choose the smallest infrastructure that passes the relevant acceptance tests.
