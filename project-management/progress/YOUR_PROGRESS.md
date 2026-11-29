@@ -138,20 +138,21 @@ Implemented on this branch:
 ## Phase 2 — Hybrid model gateway and responsive conversation (in progress)
 
 Implemented on `feat/hybrid-supervised-multiuser-architecture`:
-- Provider-neutral `HybridModelGateway` with local and cloud OpenAI-compatible provider routes.
-- Task classes for quick chat, structured planning, evidence synthesis, and embeddings; provider capability declarations gate route selection.
-- `local_only`, `hybrid_approved`, and `cloud_allowed` policy filtering. Cloud providers in hybrid-approved mode require an exact server-side allowlist.
-- Policy is rechecked before each fallback attempt; a local provider failure cannot send a prompt to cloud under local-only.
-- Explicitly configured local models default to quick chat only; broader task support must be evaluated and opted into.
-- Provider attempt audit events include provider, model, task, policy, route reason, outcome, latency, and error class.
-- OpenAI-compatible SSE token streaming in the adapter, FastAPI conversation stream endpoint, and Streamlit chat consumer.
-- Completed assistant messages are persisted only after a full successful stream; request cancellation closes generation and leaves no partial assistant message.
-- Mocked unit/integration tests for routing, policy isolation, audit metadata, adapter streaming, and API persistence.
+- Provider-neutral `HybridModelGateway` with local/cloud OpenAI-compatible provider routes.
+- Task classes for quick chat, structured planning, evidence synthesis, and embeddings; provider task declarations gate route selection.
+- `local_only`, `hybrid_approved`, and `cloud_allowed` policy filtering. Hybrid cloud providers require an exact trusted provider allowlist.
+- Research cases persist `model_data_policy` and approved cloud-provider IDs. New cases default to `local_only`; the server's environment policy may seed newly created cases. Client payloads cannot set or relax policy.
+- The API derives model context from the selected research case for planning and conversation. The policy setter is internal only; no unauthenticated policy-edit route exists.
+- Policy is rechecked before every fallback attempt; local failures cannot send prompts to cloud under `local_only`.
+- Local providers default to `quick_chat` capability only; wider task support requires explicit configuration and evaluation.
+- Provider-attempt audit events record provider, model, task, policy, route reason, outcome, latency, and error type.
+- OpenAI-compatible SSE streaming in the provider adapter, FastAPI conversation endpoint, and Streamlit chat; full assistant replies are persisted only after successful completion.
+- Mocked tests cover policy routing/fallback, provider capability filtering, audit events, adapter streaming, API streaming, and persisted policy validation.
 
 **Remaining Phase 2 work / limitations:**
-- Current policy default is server-wide and local-development only, not yet a persisted per-project setting. The API must not accept client-supplied privacy overrides.
-- The current OpenAI-compatible adapter does not expose token-usage/cost details and has no embedding endpoint.
-- Real provider smoke tests and interactive browser testing are still required; CI uses mocked providers.
-- A true Phase 2 exit requires Phase 1 authentication/tenant scoping first, then project-owned model-policy persistence and verified tests proving restricted project context cannot egress through any provider or fallback.
+- No authenticated owner-facing policy-management UI/API yet. Do not expose the application publicly; complete Phase 1 login and workspace-level authorization first.
+- Embeddings and provider token-usage/cost accounting are not implemented by the current chat-completions adapter.
+- Real local/cloud provider smoke tests and interactive browser testing are still required; automated tests use mocked providers.
+- The user-visible Phase 2 exit condition is not met until restricted project context is proven not to egress through any provider/fallback under persisted case policy and stream cancellation is manually verified.
 
-**Next local verification:** pull the feature branch, run `pytest -q`, then `ruff check src tests && ruff format --check src tests`. Resolve local failures before declaring this increment complete.
+**Next local verification:** pull this branch, run `pytest -q`, then `ruff check src tests && ruff format --check src tests`. Resolve failures before declaring this increment complete.
