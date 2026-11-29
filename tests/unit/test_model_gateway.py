@@ -188,7 +188,7 @@ def test_local_provider_is_not_assumed_capable_of_planning():
         [route("local", ProviderKind.LOCAL, local, tasks={ModelTask.QUICK_CHAT})]
     )
 
-    with pytest.raises(ModelGatewayError, match="not configured for task"):
+    with pytest.raises(ModelGatewayError, match="No local provider is configured for task"):
         asyncio.run(
             gateway.complete_json(
                 system_prompt="",
