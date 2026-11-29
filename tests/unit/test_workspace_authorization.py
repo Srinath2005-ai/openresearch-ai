@@ -38,6 +38,13 @@ def make_principal(workspace_id, role, status=MembershipStatus.ACTIVE):
     )
 
 
+def test_string_enums_render_their_serialized_values():
+    assert str(WorkspaceKind.PERSONAL) == "personal"
+    assert str(WorkspaceRole.RESEARCHER) == "researcher"
+    assert str(MembershipStatus.ACTIVE) == "active"
+    assert str(WorkspacePermission.READ_PROJECT) == "read_project"
+
+
 def test_owner_can_perform_every_workspace_permission(workspace_id):
     principal = make_principal(workspace_id, WorkspaceRole.OWNER)
 
