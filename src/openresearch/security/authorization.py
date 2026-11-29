@@ -1,7 +1,10 @@
 """Deterministic workspace role-based access control."""
 
+from uuid import UUID
+
 from openresearch.contracts.identity import (
     AuthenticatedPrincipal,
+    MembershipStatus,
     WorkspaceMembership,
     WorkspacePermission,
     WorkspaceRole,
@@ -52,7 +55,7 @@ _ROLE_PERMISSIONS: dict[WorkspaceRole, frozenset[WorkspacePermission]] = {
 
 def require_workspace_permission(
     principal: AuthenticatedPrincipal,
-    workspace_id,
+    workspace_id: UUID,
     permission: WorkspacePermission,
 ) -> WorkspaceMembership:
     """Return the active membership when its role grants permission.
@@ -64,8 +67,7 @@ def require_workspace_permission(
         (
             item
             for item in principal.memberships
-            if item.workspace_id == workspace_id
-            and item.status.value == "active"
+            if item.workspace_id == workspace_id and item.status == MembershipStatus.ACTIVE
         ),
         None,
     )
