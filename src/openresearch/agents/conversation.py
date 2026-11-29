@@ -3,7 +3,7 @@
 from collections.abc import AsyncIterator
 
 from openresearch.llm.base import ConversationalChatModel
-from openresearch.llm.gateway import ModelTask
+from openresearch.llm.gateway import ModelRequestContext, ModelTask
 
 _SYSTEM_PROMPT = """You are the conversational research assistant inside OpenResearch AI.
 
@@ -53,12 +53,14 @@ class ResearchConversationAgent:
         messages: list[dict[str, str]],
         *,
         research_context: str | None = None,
+        model_context: ModelRequestContext | None = None,
     ) -> str:
         """Generate one complete, grounded text reply."""
         response = await self._model.complete_text(
             messages=messages[-20:],
             system_prompt=self._system_prompt(research_context),
             task=ModelTask.QUICK_CHAT,
+            context=model_context,
         )
         if not response.strip():
             raise RuntimeError("The conversation model returned an empty response")
@@ -69,6 +71,7 @@ class ResearchConversationAgent:
         messages: list[dict[str, str]],
         *,
         research_context: str | None = None,
+        model_context: ModelRequestContext | None = None,
     ) -> AsyncIterator[str]:
         """Yield grounded response deltas without buffering the complete model answer."""
         emitted = False
@@ -76,6 +79,7 @@ class ResearchConversationAgent:
             messages=messages[-20:],
             system_prompt=self._system_prompt(research_context),
             task=ModelTask.QUICK_CHAT,
+            context=model_context,
         ):
             if chunk:
                 emitted = True
