@@ -1,6 +1,9 @@
 """Grounded conversational agent for the interactive research workspace."""
 
-from openresearch.llm.openai_compatible import OpenAICompatibleChatModel
+from collections.abc import AsyncIterator
+
+from openresearch.llm.base import ConversationalChatModel
+from openresearch.llm.gateway import ModelTask
 
 _SYSTEM_PROMPT = """You are the conversational research assistant inside OpenResearch AI.
 
@@ -34,10 +37,16 @@ Trust and scientific rules:
 
 
 class ResearchConversationAgent:
-    """Generate grounded text replies from bounded persistent conversation history."""
+    """Generate grounded replies from bounded persistent conversation history."""
 
-    def __init__(self, model: OpenAICompatibleChatModel) -> None:
+    def __init__(self, model: ConversationalChatModel) -> None:
         self._model = model
+
+    def _system_prompt(self, research_context: str | None) -> str:
+        system_prompt = _SYSTEM_PROMPT
+        if research_context:
+            system_prompt += "\nCurrent research-case context (user-supplied):\n" + research_context
+        return system_prompt
 
     async def reply(
         self,
@@ -45,13 +54,31 @@ class ResearchConversationAgent:
         *,
         research_context: str | None = None,
     ) -> str:
-        system_prompt = _SYSTEM_PROMPT
-        if research_context:
-            system_prompt += "\nCurrent research-case context (user-supplied):\n" + research_context
+        """Generate one complete, grounded text reply."""
         response = await self._model.complete_text(
             messages=messages[-20:],
-            system_prompt=system_prompt,
+            system_prompt=self._system_prompt(research_context),
+            task=ModelTask.QUICK_CHAT,
         )
         if not response.strip():
             raise RuntimeError("The conversation model returned an empty response")
         return response.strip()
+
+    async def reply_stream(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        research_context: str | None = None,
+    ) -> AsyncIterator[str]:
+        """Yield grounded response deltas without buffering the complete model answer."""
+        emitted = False
+        async for chunk in self._model.stream_text(
+            messages=messages[-20:],
+            system_prompt=self._system_prompt(research_context),
+            task=ModelTask.QUICK_CHAT,
+        ):
+            if chunk:
+                emitted = True
+                yield chunk
+        if not emitted:
+            raise RuntimeError("The conversation model returned an empty response")
