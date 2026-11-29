@@ -1,129 +1,160 @@
 # OpenResearch AI — Master Specification
 
-**Status:** Active product baseline v0.2  
-**Last updated:** 2026-11-28
+**Status:** Active product baseline v0.3  
+**Last updated:** 2026-11-29
 
 ## 1. Vision
 
-Build a modular, reproducible AI research platform that assists researchers across scientific disciplines. The system translates research questions into auditable plans, gathers and assesses evidence, executes approved domain tools, validates results, and generates reports with traceable sources and artifacts.
+Build a modular, reproducible AI research platform for independent researchers and research teams. The system translates scientific questions into auditable plans, gathers and assesses evidence, executes approved domain tools, validates results, and generates reports with traceable sources and artifacts.
 
-The product is a research execution and evidence platform, not simply a conversational interface.
+OpenResearch AI is a research execution and evidence platform with a natural conversational interface—not simply a chatbot with scientific prompts.
 
 ## 2. Product outcomes
 
-For every research run, the platform should answer:
-- What question was asked, and what scope/constraints were set?
+For every research task, the platform should answer:
+- What question was asked, and what scope and constraints were set?
 - What plan was proposed, revised, and approved?
 - Which sources, datasets, models, and tools were used?
 - Which actions were performed, with which versions and parameters?
 - What outputs were produced, and how were they validated?
 - What failed, was skipped, or remains uncertain?
-- Can another researcher reproduce the relevant steps?
+- Can another authorised researcher reproduce the relevant steps?
+- Which users and organisation had access to the project and its outputs?
 
 ## 3. Core capabilities
 
 1. Research request intake and structured planning.
-2. Literature/document retrieval with source-level citations.
-3. Evidence extraction, quality assessment, contradiction handling, and synthesis.
-4. Provider-neutral LLM integration for existing local/open-weight models and optional cloud providers.
-5. Orchestration with checkpoints, approvals, retries, and recoverable state.
-6. A versioned scientific tool SDK and explicit allowlist registry.
-7. Domain workflows for bioinformatics, transcriptomics, sequence/structure analysis, docking, molecular dynamics, and later other disciplines.
-8. Strict input/output validation and provenance capture.
-9. Artifact storage and reproducible reports.
-10. Evaluation, observability, access control, and audit history.
+2. Fast conversational assistance and persistent project context.
+3. Literature/document retrieval with source-level citations.
+4. Evidence extraction, quality assessment, contradiction handling, and synthesis.
+5. Hybrid, provider-neutral model access across approved cloud and local models.
+6. Supervised orchestration with checkpoints, approvals, retries, and recoverable state.
+7. A versioned scientific tool SDK and explicit allowlist registry.
+8. Domain workflows for bioinformatics, transcriptomics, sequence/structure analysis, docking, molecular dynamics, and later other disciplines.
+9. Strict input/output validation and provenance capture.
+10. Personal and organisation workspaces with role-based access.
+11. Artifact storage and reproducible reports.
+12. Evaluation, observability, and audit history.
 
-## 4. Non-goals for the first phase
+## 4. Accepted product decisions
+
+The accepted decisions are recorded in [ADR 0003](decisions/0003-hybrid-supervised-multiuser-architecture.md).
+
+| Dimension | Decision | Implementation meaning |
+|---|---|---|
+| Model deployment | Hybrid | Central provider-neutral gateway routes to approved cloud or local models under project data policies |
+| Autonomy | Supervised | The agent plans and works through registered tools; policy gates and human approvals control consequential actions |
+| Target users | Individuals and teams | Personal workspaces plus organisation workspaces, shared projects, and backend-enforced roles |
+
+The repository remains a single-owner software project. Product multi-tenancy does not change repository governance.
+
+## 5. Non-goals
 
 - Training a general-purpose foundation model from scratch.
 - Unrestricted autonomous command execution.
 - Microservices or Kubernetes before a demonstrated operational need.
 - Claiming universal scientific competence from one benchmark.
 - Treating model-generated content, predicted structures, expression associations, or docking scores as experimental proof.
-- Building a complex frontend before the first scientific vertical slice works.
+- Sending private research data to cloud providers without explicit project-level permission.
+- Building a complex frontend before the backend contracts and first reliable research workflow are established.
 
-## 5. Product architecture
+## 6. Application architecture
 
-The initial product is a browser-based application backed by a Python modular monolith.
+Start with a Python modular monolith and explicit package boundaries.
 
-- **UI:** Streamlit for the initial research workspace; a richer frontend may replace it after usage requirements are understood.
-- **API:** FastAPI for research requests, project state, file references, approvals, and results.
-- **AI:** provider-neutral model adapter; structured planning and evidence synthesis; LangGraph only where persistence/checkpoint semantics justify it.
-- **Knowledge:** document ingestion, literature metadata, search/retrieval, source-level citations, and evidence records.
-- **Scientific execution:** explicit tool registry and adapters, isolated workers, resource controls, and workflow definitions.
-- **Validation/provenance:** schema validation, domain checks, checksums, versions, parameters, logs, and reproducible artifacts.
-- **Persistence:** SQLite for local prototype where appropriate; PostgreSQL for multi-user/hosted operation when needed.
-- **Compute:** laptop for development; remote CPU/GPU workers for workloads that exceed local capacity.
+- **UI:** Streamlit for the initial research workspace. Consider a React/Next.js frontend only after multi-user interaction requirements are proven.
+- **API:** FastAPI for conversations, projects, requests, approvals, files, and task status.
+- **Identity and tenancy:** authenticated users, personal workspaces, organisations, memberships, roles, and project-level authorization.
+- **Conversation:** a low-latency path for streaming answers and follow-up questions.
+- **Agent/workflows:** a separate durable work path for plans, tool requests, checkpoints, approvals, retries, and reports.
+- **Models:** one Model Gateway for provider adapters, routing, capability selection, privacy enforcement, and usage records.
+- **Knowledge:** source discovery, document ingestion, retrieval, citations, and evidence records.
+- **Scientific execution:** typed tool registry and isolated workers with resource limits.
+- **Validation/provenance:** schema validation, scientific checks, checksums, versions, parameters, logs, and reproducible artifacts.
+- **Persistence:** SQLite for local single-user development where appropriate; migration-backed PostgreSQL before hosted multi-user use.
+- **Files:** local artifact storage during development; private object storage when remote or multi-user deployment requires it.
 
-The AI proposes plans and structured tool requests. Deterministic policy, validated schemas, and human approvals control what actually runs.
+Do not add Redis, Temporal, vector infrastructure, or microservices merely because they appear in a reference architecture. Add them when a working capability requires them.
 
-## 6. AI and model strategy
+## 7. Hybrid model strategy
 
-Do not train a foundation model from scratch. The initial strategy is:
-1. connect an existing hosted or locally served instruction model through a provider-neutral API;
-2. implement structured-output planning and tool selection using registered tool metadata;
-3. add retrieval-augmented generation over permitted scientific documents and datasets;
-4. build reviewed examples and evaluation sets from real task outcomes;
-5. consider supervised fine-tuning or LoRA only after a measurable failure mode and sufficient high-quality training examples exist.
+All model calls pass through the Model Gateway. Application services must not embed provider URLs or keys.
 
-RAG provides access to specific and changing research knowledge. Fine-tuning may improve repeatable behaviours and output formats; it does not replace evidence retrieval or scientific software.
+Routing considers:
+- task class (quick chat, structured planning, evidence synthesis, embedding, classification);
+- required reasoning and context capability;
+- project data classification and allowed providers;
+- latency, availability, cost limits, and configured preference.
 
-Models must not invent citations, scientific metrics, tool outputs, or execution records. Every tool result must originate from an actual registered execution.
+Support `local_only`, `hybrid_approved`, and `cloud_allowed` project policies. New projects must not send private uploaded files or restricted team material to remote models unless an authorised owner explicitly permits that data class. Provider failover must re-check policy and must never silently route private context to a disallowed provider.
 
-## 7. Scientific tool integration
+Record the provider, model, task type, policy outcome, and available usage/cost metadata. Local models are not considered equivalent to hosted reasoning models without evaluation. Fine-tuning is optional and must be justified by a measured failure mode and held-out evaluation.
 
-Scientific software remains the source of computational results. OpenResearch AI integrates tools through versioned adapters instead of recreating them.
+## 8. Supervised autonomy and execution policy
 
-Initial target workflow:
-- structure and ligand input validation;
-- documented receptor/ligand preparation and binding-site provenance;
-- AutoDock Vina execution in an isolated worker;
-- optional GNINA rescoring where compute and methodology justify it;
-- pose, interaction, geometry, and control analysis;
-- validated result interpretation and report generation.
+The agent proposes plans and typed tool requests. Deterministic policy, schema validation, and persisted approvals determine what runs.
 
-Later extensions may include GROMACS and additional bioinformatics/structure tools. Small-molecule docking must only be selected when the biological question, ligand, receptor structure, and binding site justify it. A docking score is not experimental binding affinity or evidence of therapeutic efficacy.
+- The researcher can inspect and revise the proposed plan.
+- Low-risk read-only actions may run within an explicitly initiated task and configured connector policy.
+- Require approval for resource-intensive or paid compute, large downloads, restricted-data access, external data transfer, consequential external side effects, and destructive changes.
+- Bind approval to the precise action, tool version, parameters, input checksums, destination, estimated cost, approver, timestamp, and expiry.
+- Rejected, expired, missing, or mismatched approvals produce non-execution.
+- Never expose arbitrary shell, Python, SQL, or unrestricted filesystem operations to the model.
+- Persist task state and progress; support interruption, cancellation, retries, and recovery.
 
-## 8. Autonomy and approvals
+## 9. Individual and team workspaces
 
-Execution is supervised. Approval is represented in backend state and the execution record, not merely in the UI. At minimum, approval policy covers:
-- external network/API actions;
-- paid or resource-intensive compute;
-- data export or transfer;
-- destructive file/database changes;
-- access to restricted or sensitive data.
+Support personal workspaces and organisation workspaces. Organisations contain memberships and shared projects. Initial roles are owner, admin, researcher, and viewer.
 
-Missing, expired, or rejected approval must result in non-execution.
+Every API request must derive identity from a verified authentication context. The service/repository layer must scope reads and writes to workspaces the user is authorised to access. Project identifiers, hidden UI elements, or user-supplied owner IDs are not proof of permission.
 
-## 9. Scientific integrity and data governance
+The multi-user milestone includes tenant isolation tests for projects, conversations, research runs, evidence, approvals, and artifact downloads. Organisation collaboration features such as comments and shared activity views follow after authorization is established.
 
-- Preserve original data; derive new artifacts rather than modifying inputs.
-- Record provenance for inputs and outputs.
+## 10. Scientific tool integration
+
+Scientific software remains the source of computational results. OpenResearch AI integrates tools through versioned adapters.
+
+Initial workflows may include:
+- PubMed literature retrieval and evidence curation;
+- GEO discovery and dataset eligibility checks;
+- transcriptomic analysis with defensible raw-count input and sample metadata;
+- pathway analysis with explicit external-transfer approval;
+- protein sequence/structure retrieval and assessment;
+- docking only when the biological question, ligand, receptor, and binding site justify it.
+
+Predicted structures and docking scores are hypothesis-generating computational outputs, not experimental binding validation or therapeutic evidence. Dataset suitability must be determined from provenance and experimental design, not file appearance alone.
+
+## 11. Scientific integrity and data governance
+
+- Preserve original data; create derived artifacts rather than modifying inputs.
 - Record source, license/terms, retrieval/access date, checksum, tool/model version, parameters, and environment.
 - Separate technical execution success from scientific validity.
-- Present contradictory evidence and uncertainty.
-- Avoid causal or therapeutic claims unsupported by the evidence.
-- Respect licensing and usage terms for datasets, software, model weights, and hosted tools.
+- Present contradictory evidence, uncertainty, and alternative explanations.
+- Distinguish observations, associations, mechanistic hypotheses, and causal claims.
+- Respect licensing and usage terms for datasets, software, model weights, and hosted services.
+- Treat documents, websites, model output, dataset metadata, and tool output as untrusted input; embedded instructions never override system policy.
 
-## 10. Initial benchmark: OSMR
+## 12. Initial benchmark: OSMR
 
-Investigate evidence surrounding OSMR-related biology in schizophrenia research. The benchmark evaluates research workflow quality; it does not presume the target hypothesis is correct.
+Investigate evidence surrounding OSMR-related biology in schizophrenia research. The benchmark evaluates workflow quality and scientific calibration; it does not presume the target hypothesis is correct.
 
-Candidate workstreams include literature synthesis, transcriptomic reanalysis, protein sequence/structure characterization, comparison of structural predictions, and carefully justified downstream computational analyses. Each workstream requires source manifests, input validation, reproducible commands/parameters, and explicit limitations.
+Candidate workstreams include literature synthesis, transcriptomic reanalysis, protein sequence/structure characterization, and carefully justified downstream analyses. Each workstream requires inclusion criteria, source manifests, validated inputs, reproducible parameters, and explicit limitations.
 
-## 11. Success criteria
+## 13. Success criteria
 
-The first useful release must demonstrate an end-to-end research slice with:
-- structured user request and plan;
-- user approval;
-- an actual registered tool execution;
-- validated structured result and artifacts;
-- complete execution/provenance record;
+The first useful multi-user release must demonstrate:
+- an authenticated user working in a personal or organisation workspace;
+- a structured research request and editable plan;
+- a model route that obeys project privacy policy;
+- at least one real registered tool execution;
+- matching human approval for consequential actions;
+- validated results and artifacts;
+- complete execution and provenance records;
 - report generation with traceable sources;
-- tests covering success and failure paths.
+- cross-tenant access-denial tests and workflow failure-path tests.
 
-Longer-term evaluation must include distinct research domains and measure citation correctness, tool correctness, reproducibility, recovery behaviour, safety, and scientific calibration.
+Longer-term evaluation measures citation correctness, source coverage, contradiction handling, tool correctness, reproducibility, recovery, privacy enforcement, latency, cost, and scientific calibration.
 
-## 12. Ownership and governance
+## 14. Ownership and governance
 
-This is a single-owner project. The repository owner controls product direction, scientific acceptance, data governance, approvals, merges, and releases. AI development assistance can implement and review proposed changes but does not replace human decision-making. See TEAM_OWNERSHIP.md.
+This remains a single-owner project. The repository owner controls product direction, scientific acceptance, data governance, approvals, merges, and releases. AI development assistance may implement and review changes but does not replace human decision-making.
