@@ -5,9 +5,13 @@
 
 ## 1. Vision
 
-Build a modular, reproducible AI research platform for independent researchers and research teams. The system translates scientific questions into auditable plans, gathers and assesses evidence, executes approved domain tools, validates results, and generates reports with traceable sources and artifacts.
+Build a modular, reproducible research platform for independent researchers and research teams. Its central capability is a universal research-landscape engine: discover relevant scholarly work, read legally accessible full text, extract study-aware structured evidence, compare findings, and identify what has been done, what authors explicitly say was not done, what is not reported, and what was not found in the defined review corpus.
 
-OpenResearch AI is a research execution and evidence platform with a natural conversational interface—not simply a chatbot with scientific prompts.
+The first complete domain pack is biomedical research across diseases, interventions, mechanisms, populations, and study designs. The core workflow and evidence model must remain domain-agnostic so additional scientific disciplines can be added through independently evaluated domain packs.
+
+The system also translates research questions into auditable plans, executes approved domain tools, validates computational results, and generates reports with traceable sources and artifacts. OpenResearch AI is a research discovery, evidence, and execution platform with a conversational interface—not simply a chatbot with scientific prompts.
+
+The target full-text and research-gap capability is specified in [Universal Research Engine](UNIVERSAL_RESEARCH_ENGINE.md).
 
 ## 2. Product outcomes
 
@@ -23,18 +27,18 @@ For every research task, the platform should answer:
 
 ## 3. Core capabilities
 
-1. Research request intake and structured planning.
-2. Fast conversational assistance and persistent project context.
-3. Literature/document retrieval with source-level citations.
-4. Evidence extraction, quality assessment, contradiction handling, and synthesis.
-5. Hybrid, provider-neutral model access across approved cloud and local models.
-6. Supervised orchestration with checkpoints, approvals, retries, and recoverable state.
-7. A versioned scientific tool SDK and explicit allowlist registry.
-8. Domain workflows for bioinformatics, transcriptomics, sequence/structure analysis, docking, molecular dynamics, and later other disciplines.
-9. Strict input/output validation and provenance capture.
-10. Personal and organisation workspaces with role-based access.
-11. Artifact storage and reproducible reports.
-12. Evaluation, observability, and audit history.
+1. Research question intake, scope definition, and structured search-strategy generation.
+2. Federated scholarly discovery with provider-neutral connectors, pagination, deduplication, and search-coverage manifests.
+3. Rights-aware full-text acquisition, document parsing, and stable section/page/table/figure locators.
+4. Study-design classification and structured extraction using a universal core schema plus domain-specific profiles.
+5. Evidence records linked to exact source passages, with uncertainty, contradictions, and human-review history.
+6. Research-landscape synthesis that distinguishes performed work, explicitly unperformed work, negative/failed attempts, unreported information, inaccessible sources, and gaps in the reviewed corpus.
+7. Fast conversational assistance and persistent project context.
+8. Hybrid, provider-neutral model access across approved cloud and local models.
+9. Supervised orchestration with checkpoints, approvals, retries, and recoverable state.
+10. A versioned scientific tool SDK and explicit allowlist registry.
+11. Domain workflows, beginning with biomedical datasets, transcriptomics, sequence/structure analysis, and other validated workflows.
+12. Strict input/output validation, provenance capture, personal and organisation workspaces, artifact storage, evaluation, observability, and audit history.
 
 ## 4. Accepted product decisions
 
@@ -134,11 +138,13 @@ Predicted structures and docking scores are hypothesis-generating computational 
 - Respect licensing and usage terms for datasets, software, model weights, and hosted services.
 - Treat documents, websites, model output, dataset metadata, and tool output as untrusted input; embedded instructions never override system policy.
 
-## 12. Initial benchmark: OSMR
+## 12. Evaluation benchmark: OSMR and diverse research questions
 
-Investigate evidence surrounding OSMR-related biology in schizophrenia research. The benchmark evaluates workflow quality and scientific calibration; it does not presume the target hypothesis is correct.
+The OSMR schizophrenia investigation is one benchmark case, not the product's defining use case. It must not presume that OSMR is causal, pathogenic, or therapeutically validated.
 
-Candidate workstreams include literature synthesis, transcriptomic reanalysis, protein sequence/structure characterization, and carefully justified downstream analyses. Each workstream requires inclusion criteria, source manifests, validated inputs, reproducible parameters, and explicit limitations.
+Use OSMR as an end-to-end test of search coverage, access-state handling, paper parsing, exact passage citation, study-aware extraction, statistical fidelity, contradiction handling, and "done / not done" semantics. Add separate benchmark questions across multiple diseases and biomedical study designs, including clinical, observational, preclinical, wet-lab, omics, computational, and review studies.
+
+Each benchmark requires a manually annotated reference set, explicit search scope, source manifest, validated inputs, and independent human adjudication. Do not claim generality or universal research competence from one disease or one study design.
 
 ## 13. Success criteria
 
