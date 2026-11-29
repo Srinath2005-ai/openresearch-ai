@@ -1,5 +1,6 @@
-"""Provider-neutral structured chat model interface."""
+"""Provider-neutral model interfaces."""
 
+from collections.abc import AsyncIterator
 from typing import Protocol, TypeVar
 
 from pydantic import BaseModel
@@ -18,4 +19,26 @@ class StructuredChatModel(Protocol):
         response_model: type[ResponseT],
     ) -> ResponseT:
         """Generate and validate one structured response."""
+        ...
+
+
+class ConversationalChatModel(Protocol):
+    """A text model that supports complete and streaming conversational replies."""
+
+    async def complete_text(
+        self,
+        *,
+        messages: list[dict[str, str]],
+        system_prompt: str,
+    ) -> str:
+        """Generate one complete conversational response."""
+        ...
+
+    def stream_text(
+        self,
+        *,
+        messages: list[dict[str, str]],
+        system_prompt: str,
+    ) -> AsyncIterator[str]:
+        """Yield text deltas as the provider generates them."""
         ...
