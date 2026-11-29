@@ -1276,8 +1276,22 @@ def create_app(
         status_code=201,
     )
     def create_research_case(request: ResearchCaseInput) -> ResearchCaseRecord:
-        """Persist a research question as a case for organizing evidence."""
-        return app.state.evidence_store.create_case(request)
+        """Persist a research case with a trusted server-configured model policy."""
+        case = app.state.evidence_store.create_case(request)
+        gateway: HybridModelGateway | None = app.state.model_gateway
+        if gateway is None:
+            return case
+        default_context = gateway.default_context
+        if (
+            default_context.data_policy != ModelDataPolicy.LOCAL_ONLY
+            or default_context.approved_cloud_providers
+        ):
+            case = app.state.evidence_store.set_case_model_policy(
+                case.research_id,
+                default_context.data_policy,
+                approved_cloud_providers=sorted(default_context.approved_cloud_providers),
+            )
+        return case
 
     @app.get(
         "/api/v1/research/cases",
