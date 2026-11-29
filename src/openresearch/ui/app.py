@@ -488,7 +488,7 @@ with tabs[1]:
             }
             plan_response = api_json(
                 "POST",
-                "/api/v1/research/plans",
+                f"/api/v1/research/plans?research_id={case['research_id']}",
                 json=payload,
                 timeout=120.0,
             )
