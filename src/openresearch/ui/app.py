@@ -396,7 +396,9 @@ with tabs[0]:
         model_policy = case.get("model_data_policy", "local_only")
         approved_providers = case.get("approved_cloud_providers", [])
         if model_policy == "local_only":
-            st.caption("Model data policy: **Local only** · prompts and saved case context stay on local providers.")
+            st.caption(
+                "Model data policy: **Local only** · prompts and saved case context stay on local providers."
+            )
         elif model_policy == "hybrid_approved":
             providers = ", ".join(approved_providers) or "no cloud providers"
             st.warning(
