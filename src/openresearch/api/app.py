@@ -37,6 +37,7 @@ from openresearch.contracts.execution import (
     SpeechRequest,
 )
 from openresearch.contracts.literature import PubMedAbstract, PubMedSearchResponse
+from openresearch.contracts.model import ModelDataPolicy
 from openresearch.contracts.research import ResearchPlan, ResearchRequest
 from openresearch.datasets.geo import GeoClient, GeoError
 from openresearch.datasets.inspect import GeoInspectionError, inspect_geo_series_matrix
@@ -46,7 +47,7 @@ from openresearch.docking.vina import (
     DockingExecutionError,
 )
 from openresearch.literature.pubmed import PubMedClient, PubMedError
-from openresearch.llm.gateway import HybridModelGateway
+from openresearch.llm.gateway import HybridModelGateway, ModelRequestContext
 from openresearch.llm.openai_compatible import ModelConfigurationError, ModelGatewayError
 from openresearch.omics.deseq2 import OmicsDependencyError, OmicsInputError, run_deseq2
 from openresearch.omics.pathways import (
@@ -180,6 +181,26 @@ def _build_conversation_context(
     return "\n".join(context_lines)[:16_000]
 
 
+def _model_context_for_case(
+    evidence_store: SQLiteEvidenceStore,
+    research_id: UUID | None,
+) -> ModelRequestContext:
+    """Derive model routing policy from persisted case state, never from request fields."""
+    if research_id is None:
+        return ModelRequestContext(data_policy=ModelDataPolicy.LOCAL_ONLY)
+    case = next(
+        (item for item in evidence_store.list_cases(limit=200) if item.research_id == research_id),
+        None,
+    )
+    if case is None:
+        return ModelRequestContext(data_policy=ModelDataPolicy.LOCAL_ONLY)
+    return ModelRequestContext(
+        data_policy=case.model_data_policy,
+        approved_cloud_providers=frozenset(case.approved_cloud_providers),
+        project_id=str(case.research_id),
+    )
+
+
 def create_app(
     planner: ResearchPlanner | None = None,
     *,
@@ -263,8 +284,11 @@ def create_app(
         )
 
     @app.post("/api/v1/research/plans", response_model=ResearchPlan)
-    async def create_research_plan(request: ResearchRequest) -> ResearchPlan:
-        """Generate a proposed research plan; this endpoint never executes tools."""
+    async def create_research_plan(
+        request: ResearchRequest,
+        research_id: UUID | None = Query(default=None),
+    ) -> ResearchPlan:
+        """Generate a plan using policy persisted on its research case."""
         active_planner: ResearchPlanner | None = app.state.planner
         if active_planner is None:
             raise HTTPException(
@@ -274,8 +298,14 @@ def create_app(
                     "OPENRESEARCH_LLM_BASE_URL and OPENRESEARCH_LLM_MODEL."
                 ),
             )
+        if research_id is not None and not any(
+            item.research_id == research_id
+            for item in app.state.evidence_store.list_cases(limit=200)
+        ):
+            raise HTTPException(status_code=404, detail="Research case does not exist")
+        model_context = _model_context_for_case(app.state.evidence_store, research_id)
         try:
-            return await active_planner.create_plan(request)
+            return await active_planner.create_plan(request, model_context=model_context)
         except ModelGatewayError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
 
@@ -395,10 +425,13 @@ def create_app(
             messages = app.state.execution_store.list_chat_messages_for_model(
                 conversation_id, limit=20
             )
-            reply = await app.state.conversation_agent.reply(
-                messages,
-                research_context=context,
-            )
+            reply_kwargs = {"research_context": context}
+            if app.state.model_gateway is not None:
+                reply_kwargs["model_context"] = _model_context_for_case(
+                    app.state.evidence_store,
+                    conversation.research_id,
+                )
+            reply = await app.state.conversation_agent.reply(messages, **reply_kwargs)
             assistant_message = app.state.execution_store.add_message(
                 conversation_id, "assistant", reply, "text"
             )
@@ -445,9 +478,15 @@ def create_app(
         async def event_stream():
             chunks: list[str] = []
             try:
+                stream_kwargs = {"research_context": context}
+                if app.state.model_gateway is not None:
+                    stream_kwargs["model_context"] = _model_context_for_case(
+                        app.state.evidence_store,
+                        conversation.research_id,
+                    )
                 async for chunk in app.state.conversation_agent.reply_stream(
                     messages,
-                    research_context=context,
+                    **stream_kwargs,
                 ):
                     if chunk:
                         chunks.append(chunk)
