@@ -48,7 +48,8 @@ default to `local_only`. The server operator may set
 `OPENRESEARCH_DEFAULT_MODEL_DATA_POLICY` to `hybrid_approved` or `cloud_allowed`
 to seed newly created cases in a controlled local development instance.
 `OPENRESEARCH_APPROVED_CLOUD_PROVIDERS` is a comma-separated server-side allowlist
-used when seeding `hybrid_approved` cases. Existing cases retain their saved policy.
+used when seeding `hybrid_approved` cases. Startup rejects this allowlist when the
+default policy is not `hybrid_approved`. Existing cases retain their saved policy.
 
 The policy is loaded from the selected case for planning and conversation. The public
 case-create request cannot submit or override it. The storage policy setter is internal
