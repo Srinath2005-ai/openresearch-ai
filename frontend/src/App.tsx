@@ -154,6 +154,7 @@ function App() {
     async function loadConversation() {
       try {
         const existing = await getConversations();
+        if (sequence !== requestSequence.current) return;
         let conversation = existing.find((item) => item.research_id === activeCaseId);
 
         if (!conversation) {
