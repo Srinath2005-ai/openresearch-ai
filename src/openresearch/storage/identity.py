@@ -336,7 +336,6 @@ class SQLiteIdentityStore:
         The caller must derive user_id from a verified authentication session, never
         from a request body, query parameter, or arbitrary client-supplied header.
         """
-        records = self.list_memberships(user_id)
         with self._connect() as connection:
             user = connection.execute(
                 "SELECT 1 FROM identity_users WHERE user_id = ?",
@@ -363,7 +362,4 @@ class SQLiteIdentityStore:
             )
             for row in rows
         ]
-        principal = AuthenticatedPrincipal(user_id=user_id, memberships=memberships)
-        if len(records) != len(memberships):
-            raise RuntimeError("Workspace membership state changed while loading principal")
-        return principal
+        return AuthenticatedPrincipal(user_id=user_id, memberships=memberships)
