@@ -6,7 +6,9 @@ provider tool-calling, shell execution, or arbitrary function execution.
 
 from __future__ import annotations
 
+import json
 import os
+from collections.abc import AsyncIterator
 from typing import TypeVar
 
 import httpx
@@ -132,6 +134,83 @@ class OpenAICompatibleChatModel:
             raise ModelGatewayError(
                 "The model response was not valid JSON for the required research schema"
             ) from exc
+
+    async def stream_text(
+        self,
+        *,
+        messages: list[dict[str, str]],
+        system_prompt: str,
+    ) -> AsyncIterator[str]:
+        """Stream text deltas from an OpenAI-compatible SSE chat endpoint."""
+        safe_messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
+        for message in messages[-20:]:
+            role = message.get("role")
+            text = message.get("content")
+            if role not in {"user", "assistant"}:
+                continue
+            if not isinstance(text, str) or not text.strip():
+                continue
+            safe_messages.append({"role": role, "content": text[:12_000]})
+        if len(safe_messages) == 1:
+            raise ValueError("At least one user or assistant message is required")
+
+        headers = {"Content-Type": "application/json", "Accept": "text/event-stream"}
+        if self._api_key:
+            headers["Authorization"] = f"Bearer {self._api_key}"
+        payload = {
+            "model": self._model,
+            "messages": safe_messages,
+            "temperature": 0.2,
+            "stream": True,
+        }
+        try:
+            async with httpx.AsyncClient(
+                timeout=self._timeout_seconds,
+                transport=self._transport,
+            ) as client:
+                async with client.stream(
+                    "POST",
+                    self._endpoint,
+                    headers=headers,
+                    json=payload,
+                ) as response:
+                    response.raise_for_status()
+                    async for line in response.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        data = line[5:].strip()
+                        if data == "[DONE]":
+                            break
+                        if not data:
+                            continue
+                        try:
+                            event = json.loads(data)
+                        except ValueError as exc:
+                            raise ModelGatewayError(
+                                "The model endpoint returned malformed streaming data"
+                            ) from exc
+                        try:
+                            delta = event["choices"][0].get("delta", {}).get("content")
+                        except (KeyError, IndexError, TypeError) as exc:
+                            raise ModelGatewayError(
+                                "The model endpoint returned an unexpected streaming response"
+                            ) from exc
+                        if delta is None:
+                            continue
+                        if not isinstance(delta, str):
+                            raise ModelGatewayError(
+                                "The model endpoint returned a non-text streaming delta"
+                            )
+                        if delta:
+                            yield delta
+        except httpx.TimeoutException as exc:
+            raise ModelGatewayError("The configured model endpoint timed out") from exc
+        except httpx.HTTPStatusError as exc:
+            raise ModelGatewayError(
+                f"The configured model endpoint returned HTTP {exc.response.status_code}"
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise ModelGatewayError("Could not communicate with the model endpoint") from exc
 
     async def complete_text(
         self,
