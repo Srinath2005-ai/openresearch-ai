@@ -1,125 +1,162 @@
-# Delivery Roadmap
+# Nine-Phase Product Delivery Roadmap
 
-**Status:** Active roadmap v0.3  
+**Status:** Adopted execution baseline v1.0  
 **Last updated:** 2026-11-29  
-**Product decisions:** [ADR 0003](decisions/0003-hybrid-supervised-multiuser-architecture.md)
+**Product decisions:** [ADR 0003](decisions/0003-hybrid-supervised-multiuser-architecture.md) and [ADR 0004](decisions/0004-nine-phase-react-biomedical-hybrid-roadmap.md)
 
-The project is delivered as end-to-end vertical slices. Retain and harden the existing FastAPI/Streamlit scientific workflow prototype; do not restart from an empty scaffold or rebuild the UI before the backend architecture is ready.
+## Adopted product decisions
 
-## Phase 0 — Repository and prototype baseline
+- **Research scope:** biomedical-first. Support diseases, interventions, mechanisms, populations, organisms, and biomedical study designs—not one gene or disease. Expand into other scientific disciplines through independently evaluated domain packs.
+- **Frontend:** React + TypeScript as the primary product UI. Keep the existing Streamlit app operational during migration; do not remove it until feature parity and acceptance tests exist.
+- **Model strategy:** hybrid. Use capable cloud reasoning when the project data policy explicitly permits it; use local models for offline/private/basic tasks only when they pass task-specific evaluation. The installed Qwen3 0.6B is currently limited to basic connectivity/chat testing and must not be treated as a scientific reasoning model.
+- **Architecture:** retain the modular monolith and FastAPI API. Add a provider-neutral frontend API client and versioned contracts. Use the Vite proxy in development rather than broad CORS allowances.
+- **Autonomy:** supervised. The orchestrator calls registered tools only; policy checks and human approvals govern consequential actions.
 
-- Keep `main` stable and work on focused feature branches.
-- Review the existing application branch and draft PR #6; preserve it until its work is deliberately adopted or superseded.
-- Record product choices: hybrid model inference, supervised autonomy, individuals and teams.
-- Establish an explicit gap list between the current single-user prototype and the target product.
-- Capture the existing test/CI baseline; do not claim tests passed without running them.
+## Delivery principles
 
-**Exit condition:** the product architecture, current capability boundaries, and implementation branch are documented.  
-**Status:** architecture decision and target docs are being established on `feat/hybrid-supervised-multiuser-architecture`.
+1. Preserve and extend the current working FastAPI, evidence ledger, PubMed, GEO, omics, protein/structure, docking, artifact, approval, and Streamlit capabilities.
+2. Build end-to-end vertical slices. Do not start parallel subsystems without the contracts and acceptance criteria they need.
+3. Security, privacy, provenance, evaluation, and accessibility are cross-cutting requirements from Phase 1 onward; Phase 9 is the production multi-user deployment gate, not the first time security is considered.
+4. "All papers" is not a truthful coverage promise. The product must show sources searched, exact queries, screening, retrieval/access states, parse failures, and review boundaries. Never infer that research was not done merely because a paper does not report it.
+5. A phase is complete only after its end-to-end acceptance criteria pass. Code existing is not proof of working capability.
 
-## Phase 1 — Identity, tenancy, and persistence foundation
+## Phase 1 — Professional unified React experience
 
-- Define users, personal workspaces, organisations, memberships, roles, and project ownership.
-- Introduce a verified authenticated-principal dependency; local development identity must be disabled outside development/test.
-- Enforce project/workspace scope in services and repositories for conversations, research runs, evidence, approvals, and artifacts.
-- Add owner/admin/researcher/viewer permissions and audit events.
-- Add schema migrations and a persistence abstraction. Keep SQLite for local single-user development; add PostgreSQL for multi-user integration and hosted use.
-- Scope artifact identifiers and downloads to an authorised project; prevent path-based access.
-- Add cross-user and cross-organisation negative tests for every resource family.
+**Priority:** First  
+**Status:** In progress
 
-**Exit condition:** two users in separate organisations cannot access each other's projects, messages, evidence, approvals, runs, or files; role tests prove allowed and denied operations.
+- Create a React + TypeScript frontend in `frontend/`, using Vite and a typed API client.
+- Implement a cohesive research workspace with project selection/creation, responsive layout, backend/model status, persistent case-linked conversations, message history, streamed chat, cancellation, and helpful error states.
+- Connect to existing FastAPI case/conversation/health endpoints. Do not duplicate business logic in the browser.
+- Keep Streamlit runnable as the legacy UI while React capabilities are added incrementally.
+- Establish UI design tokens, reusable components, accessibility, loading/empty/error states, and frontend type/build checks.
+- Add feature parity in later vertical slices: plans/runs, literature, evidence, datasets, and artifacts.
 
-## Phase 2 — Hybrid Model Gateway and responsive conversation
+**Exit condition:** React can create/select a biomedical research case, reopen its conversation, load persisted history, send a prompt, stream the real backend response, stop generation, and show truthful API/model state. Existing Streamlit workflows continue to run unchanged.
 
-- Put all current model calls behind a provider-neutral Model Gateway.
-- Support configured cloud and local provider adapters without hard-coded provider logic in services.
-- Add task classes for quick chat, structured planning, evidence synthesis, and (later) embeddings.
-- Implement project data policies: local-only, hybrid-approved, and cloud-allowed.
-- Enforce policy before prompt/context transmission and again on provider fallback.
-- Record provider, model, routing reason, policy result, latency, and available usage/cost metadata.
-- Add streaming conversation responses, cancellation, timeouts, and bounded context selection.
-- Evaluate local-model capability by task; do not use a weak local model for complex scientific reasoning merely because it is available.
+## Phase 2 — Strong hybrid model integration and intelligent routing
 
-**Exit condition:** chat streams a useful response quickly and policy tests prove forbidden project content cannot reach remote providers, including through fallback.
+**Priority:** Critical  
+**Status:** Existing gateway foundation; hardening and capability evaluation required
 
-## Phase 3 — Universal research discovery, full-text ingestion, and evidence mapping
+- Keep every model call behind the provider-neutral Model Gateway.
+- Add and benchmark capable cloud reasoning adapters and at least one suitable local model profile. Never infer capability from model size or API compatibility.
+- Route by task: quick conversation, query planning, screening assistance, structured extraction, citation verification, evidence synthesis, and classification.
+- Enforce `local_only`, `hybrid_approved`, and `cloud_allowed` before context construction/transmission and on every fallback.
+- Define data classes and provider allowlists. Keep uploaded/restricted data local unless an authorised owner approves that exact data class and provider.
+- Record provider, model, task, route reason, policy decision, latency, retries, token usage and cost when provider telemetry supplies it.
+- Add budgets, timeouts, structured-output validation, fallback tests and scientific capability benchmarks.
+- The existing Qwen3 0.6B remains a basic chat/connectivity option unless held-out evaluation justifies more tasks.
 
-**Detailed target:** [Universal Research Engine specification](UNIVERSAL_RESEARCH_ENGINE.md)
+**Exit condition:** benchmarked routes select a capable eligible model for each task, forbidden data never reaches disallowed providers (including fallback), usage is recorded where available, and model failures are surfaced rather than hidden.
 
-- Make the research workflow disease-agnostic and study-design-aware. The first complete domain pack is biomedical; other disciplines require their own profiles and evaluation sets.
-- Add provider-neutral scholarly connectors for OpenAlex and Crossref alongside PubMed; add Europe PMC for biomedical full-text-aware discovery and retrieval. Preserve connector-specific limits and failures.
-- Generate explicit search strategies from the research question, execute and paginate every declared source, deduplicate records, and persist exact queries, timestamps, result counts, screening decisions, and exclusions.
-- Add a coverage manifest. Never claim "all papers" or global novelty; state exactly which sources and records were searched, screened, retrieved, inaccessible, or excluded.
-- Add rights/access-aware full-text resolution. Retrieve only legally accessible or user-authorized content; never bypass paywalls or redistribute restricted documents.
-- Store immutable originals and checksums; parse PDF, XML, and HTML into sections, paragraphs, tables, figures, references, and supplements with stable source locators and parse-completeness warnings.
-- Add a universal study core schema plus study-design profiles. Extract research aims, designs, population/model, sample sizes, data, methods, outcomes, results, numerical estimates, limitations, author-stated future work, funding/conflicts, and data/code availability.
-- Link every material extracted fact to an exact passage and document locator. Validate numbers, units, identifiers, and statistics; flag unsupported or uncertain claims rather than synthesizing them as facts.
-- Represent research activity statuses distinctly: performed, explicitly not performed, failed/negative, not reported, not found in the reviewed corpus, inaccessible, conflicting, uncertain, and ongoing.
-- Produce a study map, evidence matrix, findings/contradictions, coverage report, and source-linked gap analysis. Add PRISMA-compatible reporting when the task is conducted as a systematic review.
-- Retain the existing manual evidence ledger as a human review and correction layer; do not silently promote AI extraction to accepted evidence.
+## Phase 3 — Autonomous research orchestrator and tool registry
 
-**Exit condition:** a bounded multi-source review can discover, deduplicate, retrieve permitted full text, parse and extract a benchmark set spanning multiple biomedical study designs, and produce a coverage-audited research landscape where every material claim has a source locator and "not done" is never inferred from silence.
+**Priority:** Critical
 
-## Phase 4 — Supervised research-agent runtime
+- Build one durable research orchestrator, separate from the conversational fast path.
+- Add a versioned registry of typed tools with input/output schemas, risk class, permissions, resource profile, and provenance requirements.
+- Generate editable plans with objectives, tools, inputs, expected outputs, acceptance criteria, and uncertainties.
+- Persist task/step state, checkpoints, events, retry/cancel/pause/resume, and needs-input states.
+- Bind approvals to exact tool/version, canonical parameters, input checksums, destination, budget and expiry; revalidate immediately before execution.
+- Keep free-form model output out of shell, Python, SQL, and arbitrary filesystem execution.
+- Surface real progress events in React; do not invent progress.
 
-- Separate the chat fast path from durable research tasks.
-- Implement a single orchestrator that creates typed plans and calls only registered tools.
-- Persist task/step state, checkpoints, events, expected outputs, and acceptance criteria.
-- Add a policy engine and human approval queue.
-- Bind approvals to exact tool version, parameters, input checksums, destination, resource estimate, approver, and expiry.
-- Add pause, resume, cancel, retry, and needs-input states.
-- Stream real progress events to the UI; never fabricate progress or results.
-- Evaluate a durable workflow engine only when recovery requirements demand it.
+**Exit condition:** a read-only multi-step research task can run, pause for an approval-gated action, resume only with a matching approval, recover after backend restart, and create a provenance-complete result.
 
-**Exit condition:** an agent completes a multi-step read-only literature task, pauses for a consequential action, resumes only after matching approval, survives restart, and produces a traceable report.
+## Phase 4 — Broad web and biomedical literature discovery
 
-## Phase 5 — Scientific execution hardening
+**Priority:** High
 
-- Preserve current PubMed, GEO, PyDESeq2, pathway, UniProt/AlphaFold, and optional Vina adapters.
-- Convert tools to versioned contracts with risk, permission, resource, input, and output definitions.
-- Isolate execution and add quotas, timeouts, logs, restricted mounts, and explicit network policy.
-- Bind every execution to immutable input references and canonical parameter manifests.
-- Add domain validation beyond process exit codes.
-- Require evidence that GEO expression values are defensible raw counts before DESeq2; do not infer raw-count status from integer-like values.
-- Keep external gene-list transfers separately approved.
-- Add scientific controls and validation datasets where the workflow requires them.
+- Add provider-neutral connectors for OpenAlex, Crossref, and Europe PMC alongside the current PubMed connector.
+- Add a web discovery connector with source-quality and domain policies; distinguish scholarly literature from general web material.
+- Build query generation/expansion, controlled vocabulary where supported, filters, pagination, retry/rate-limit handling, and connector failure reporting.
+- Normalize metadata and stable IDs (DOI, PMID, PMCID, OpenAlex ID, repository IDs); deduplicate cautiously and preserve preprint/report/study relationships.
+- Persist exact query strings, filters, source, retrieval time, result counts, pagination status, duplicates and screening decisions.
+- Create a coverage manifest for every search task.
 
-**Exit condition:** at least one scientific workflow has a complete approval → isolated execution → validation → provenance → reproducible report path.
+**Exit condition:** one biomedical question can be searched across several connectors with reproducible queries, complete pagination accounting, deduplication, source provenance, and explicit partial/failure states.
 
-## Phase 6 — Team collaboration and deployment pilot
+## Phase 5 — Full-text paper ingestion, reading and evidence extraction
 
-- Add shared project membership, comments/decisions, assignment, and activity history after tenancy is reliable.
-- Add authenticated deployment, PostgreSQL, private object storage, secret management, and backup/restore.
-- Support a private worker and local model runtime for restricted institutional data.
-- Configure per-organisation approved cloud providers, data retention, model budgets, and quotas.
-- Add monitoring, incident logging, service recovery, and controlled onboarding.
-- Keep local, hosted, and hybrid institutional deployment profiles documented.
+**Priority:** High
 
-**Exit condition:** an individual and a laboratory team can safely complete a research workflow in separate workspaces under the correct data/model policies.
+- Resolve legally accessible open full text and user-authorised uploads; never bypass paywalls or access controls.
+- Record metadata-only, abstract-only, full-text retrieved, restricted, unavailable, retrieval-failed, and parse-incomplete states distinctly.
+- Store immutable originals, hashes, licence/access evidence and retrieval provenance.
+- Parse PDF, JATS XML and HTML into sections, paragraphs, tables, figures, captions, references and supplements with stable locators.
+- Add a universal study schema plus biomedical profiles: clinical intervention, observational, diagnostic, systematic review/meta-analysis, qualitative, animal/preclinical, in-vitro, omics/bioinformatics, computational/ML, protocol and methods studies.
+- Extract aims, design, population/model, sample size, datasets, methods, outcomes, results, exact numerical estimates, limitations, author interpretation, funding/conflicts, and author-stated future work.
+- Require source-passage locators for material facts; validate numbers, units, denominators and statistics; flag uncertain/unsupported extraction for review.
+- Produce study matrices and support/contradict/uncertain evidence links.
 
-## Phase 7 — Evaluation and release readiness
+**Exit condition:** a benchmark corpus spanning multiple biomedical study designs is ingested and extracted with measured field accuracy, stable passage citations and truthful access/parse coverage.
 
-- Create benchmark sets across multiple diseases and study designs for literature coverage, full-text parsing, study classification, extraction, citation verification, contradiction handling, gap-status accuracy, tool selection, planning, scientific validation, and cross-tenant security.
-- Maintain manually annotated gold sets with independent reviewers; measure extraction accuracy and citation support by study profile.
-- Independently review scientific conclusions and analysis inputs.
-- Measure task completion, citation support, recovery, privacy enforcement, latency, and cost.
-- Test provider outages, malformed model outputs, timeouts, worker failures, approval expiry, and partial completion.
-- Publish reproducible installation/deployment guides and explicit capability limitations.
-- Release only after security, scientific, and operational gates pass.
+## Phase 6 — Long-term research memory and task management
 
-**Exit condition:** repeatable evaluation demonstrates safe, traceable operation within the product's declared capability boundaries.
+**Priority:** High
+
+- Persist project facts, research decisions, reviewed evidence, hypotheses, exclusions, open questions, tasks, and results as typed records with provenance.
+- Separate source facts, human decisions, model-generated suggestions, and unverified assumptions.
+- Provide project timeline, task board, research status, reminders/next actions, and resume/recovery.
+- Retrieve memory by project and source/evidence links; do not rely on hidden prompt summaries as the system of record.
+- Support versioning, correction history, and explicit stale/contradicted knowledge states.
+
+**Exit condition:** a researcher can resume a prior investigation after restart, inspect why a project assertion exists, and distinguish verified records from hypotheses and generated notes.
+
+## Phase 7 — Autonomous data and scientific workflow execution
+
+**Priority:** High
+
+- Preserve and integrate current PubMed, GEO, PyDESeq2, pathway, UniProt/AlphaFold, and optional AutoDock Vina adapters.
+- Add biomedical domain workflows for data eligibility, experimental design, transcriptomics, pathway analysis, sequence/structure, and other justified tools.
+- Add isolated workers, resource quotas, timeouts, restricted mounts, explicit network policy and versioned environments.
+- Require immutable input manifests, parameters, software/model versions, random seeds where relevant, checksums and output manifests.
+- Require approval for costly compute, restricted data, external transfers, large downloads and consequential side effects.
+- Validate scientific assumptions and data suitability; process exit code alone is not evidence of scientific validity.
+
+**Exit condition:** at least one multi-step biomedical workflow completes through plan → approval → isolated execution → scientific validation → provenance → reproducible report.
+
+## Phase 8 — Independent scientific validation and reproducibility
+
+**Priority:** High  
+**Status:** Cross-cutting from Phase 1; formal gate here
+
+- Build manually annotated benchmark sets across diseases, populations, and biomedical study designs.
+- Evaluate source coverage, deduplication, full-text parsing, study classification, extraction precision/recall, citation/locator accuracy, numerical fidelity, contradiction detection and scientific calibration.
+- Distinguish "reported performed", "explicitly not performed", "failed/negative", "not reported", "not found in reviewed corpus", "inaccessible", "conflicting", "uncertain", and "ongoing".
+- Prevent the system from turning silence, failed retrieval or incomplete search into "not done".
+- Independently reproduce selected analyses and compare results; test provider outage, malformed output, timeout, partial stream, cancellation, approval mismatch and recovery.
+- Track human correction rates, latency, model cost, task success, and policy compliance.
+
+**Exit condition:** independently reviewed benchmarks demonstrate reliable source-grounded conclusions, accurate "done/not-done" semantics, reproducible workflows and tested failure handling within declared limits.
+
+## Phase 9 — Multi-user platform, deployment and security
+
+**Priority:** Later production rollout; security foundations begin in Phase 1
+
+- Complete verified authentication, personal workspaces, organisations, memberships and owner/admin/researcher/viewer roles.
+- Enforce workspace/project scope in every service/repository/API/resource and artifact download.
+- Migrate hosted deployments to PostgreSQL with migrations; use private object storage, managed secrets and backup/restore.
+- Add organisation-level provider/data policies, retention, budgets, quotas and audit access.
+- Add monitoring, recovery, incident response, onboarding and controlled releases.
+- Run cross-tenant negative tests across cases, conversations, tasks, evidence, approvals and files.
+- Keep local single-user, team, and private institutional deployment profiles documented.
+
+**Exit condition:** users from separate organisations cannot access each other's projects, messages, evidence, runs, approvals or artifacts; operational recovery and security review pass.
+
+## Immediate execution order
+
+1. Complete React Phase 1's first vertical slice against existing APIs; keep Streamlit available.
+2. Add frontend type/build checks and verify local installation with the user.
+3. Harden/evaluate hybrid model routes and capability matrix.
+4. Implement orchestrator/tool contracts before broadening autonomous actions.
+5. Build discovery and ingestion on those stable workflow/provenance foundations.
 
 ## Model training policy
 
-Do not train a foundation model from scratch. Begin with existing hosted and local models plus retrieval. Fine-tuning/LoRA is a later experiment and requires a measured task-specific weakness, reviewed examples, held-out evaluation data, and a cost/benefit comparison against prompt, routing, and retrieval improvements.
+Do not train a foundation model from scratch. Begin with capable hosted/local models, retrieval, structured extraction, evaluation, and routing. Fine-tuning/LoRA is a later controlled experiment only after a measured task-specific failure, reviewed examples, held-out evaluation data, and cost/benefit comparison.
 
-## Integration/release gate
+## Release gate
 
-A feature is not ready because it works once on a laptop. Require:
-1. contract and API compatibility;
-2. success and failure tests;
-3. tenant authorization and approval checks where applicable;
-4. model data-policy checks and no forbidden egress;
-5. provenance and artifact integrity;
-6. reproducible setup and documentation;
-7. human review before merge/release.
+Every feature requires contract compatibility, success/failure tests, privacy policy tests, provenance, reproducible setup, observable errors, and human review before merge/release.
