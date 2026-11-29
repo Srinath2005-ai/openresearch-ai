@@ -114,3 +114,66 @@ def test_research_case_cannot_set_cloud_policy_from_public_request() -> None:
     )
 
     assert response.status_code == 422
+
+def test_unreviewed_evidence_classification_can_be_corrected_with_audit_history() -> None:
+    app = create_app(load_from_environment=False)
+
+    case_response = request_api(
+        app,
+        "POST",
+        "/api/v1/research/cases",
+        {"question": "Investigate evidence for OSMR in schizophrenia."},
+    )
+    research_id = case_response.json()["research_id"]
+    source_response = request_api(
+        app,
+        "POST",
+        "/api/v1/research/sources",
+        {
+            "source_type": "journal_article",
+            "title": "A study of OSMR expression",
+            "pmid": "24744400",
+            "access_level": "metadata_only",
+        },
+    )
+    evidence_response = request_api(
+        app,
+        "POST",
+        "/api/v1/research/evidence",
+        {
+            "research_id": research_id,
+            "source_id": source_response.json()["source_id"],
+            "claim_text": "OSMR expression was elevated in a defined subgroup.",
+            "claim_type": "observation",
+            "direction": "supports",
+            "study_design": "Human postmortem RNA-seq subgroup analysis",
+            "source_locator": "Full-text results table; OSMR row",
+            "limitations": ["Small subgroup; nominal result did not survive correction."],
+        },
+    )
+    evidence_id = evidence_response.json()["evidence_id"]
+
+    amendment = request_api(
+        app,
+        "PATCH",
+        f"/api/v1/research/evidence/{evidence_id}/classification",
+        {
+            "claim_type": "association",
+            "note": "Corrected because the claim describes a subgroup-level association.",
+        },
+    )
+
+    assert amendment.status_code == 200
+    assert amendment.json()["claim_type"] == "association"
+    assert amendment.json()["review_status"] == "unreviewed"
+
+    history = request_api(
+        app,
+        "GET",
+        f"/api/v1/research/evidence/{evidence_id}/classification-amendments",
+    )
+    assert history.status_code == 200
+    assert len(history.json()) == 1
+    assert history.json()[0]["previous_claim_type"] == "observation"
+    assert history.json()[0]["new_claim_type"] == "association"
+
