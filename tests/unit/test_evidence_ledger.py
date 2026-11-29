@@ -5,6 +5,7 @@ from uuid import uuid4
 import pytest
 
 from openresearch.contracts.evidence import (
+    EvidenceClassificationAmendmentRequest,
     EvidenceInput,
     EvidenceReviewRequest,
     ResearchCaseInput,
@@ -13,6 +14,8 @@ from openresearch.contracts.evidence import (
 from openresearch.contracts.model import ModelDataPolicy
 from openresearch.storage.evidence import (
     DuplicateSourceError,
+    EvidenceConflictError,
+    EvidenceNotFoundError,
     ResearchCaseNotFoundError,
     SourceNotFoundError,
     SQLiteEvidenceStore,
@@ -159,6 +162,68 @@ def test_review_decisions_are_recorded_as_append_only_events(tmp_path) -> None:
         ("accepted", "needs_revision"),
     ]
     assert events[0].note.startswith("Claim location")
+
+
+def test_unreviewed_evidence_classification_amendment_is_audited(tmp_path) -> None:
+    store = SQLiteEvidenceStore(tmp_path / "amendment.sqlite3")
+    case = create_case(store)
+    source = create_source(store)
+    original = create_evidence(case.research_id, source.source_id).model_copy(
+        update={"claim_type": "observation"}
+    )
+    evidence = store.add_evidence(original)
+
+    amended = store.amend_evidence_classification(
+        evidence.evidence_id,
+        EvidenceClassificationAmendmentRequest(
+            claim_type="association",
+            note="Corrected to association because the claim reports a subgroup-level relationship.",
+        ),
+    )
+
+    assert amended.claim_type == "association"
+    assert amended.review_status == "unreviewed"
+    events = store.list_classification_amendments(evidence.evidence_id)
+    assert len(events) == 1
+    assert events[0].previous_claim_type == "observation"
+    assert events[0].new_claim_type == "association"
+    assert "Corrected to association" in events[0].note
+
+
+def test_reviewed_evidence_classification_cannot_be_amended(tmp_path) -> None:
+    store = SQLiteEvidenceStore(tmp_path / "reviewed-amendment.sqlite3")
+    case = create_case(store)
+    source = create_source(store)
+    evidence = store.add_evidence(create_evidence(case.research_id, source.source_id))
+    store.review_evidence(
+        evidence.evidence_id,
+        EvidenceReviewRequest(
+            status="accepted",
+            note="Reviewed against the source.",
+        ),
+    )
+
+    with pytest.raises(EvidenceConflictError, match="Only unreviewed"):
+        store.amend_evidence_classification(
+            evidence.evidence_id,
+            EvidenceClassificationAmendmentRequest(
+                claim_type="observation",
+                note="Attempt to alter an already reviewed claim.",
+            ),
+        )
+
+
+def test_classification_amendment_rejects_unknown_evidence(tmp_path) -> None:
+    store = SQLiteEvidenceStore(tmp_path / "missing-amendment.sqlite3")
+
+    with pytest.raises(EvidenceNotFoundError):
+        store.amend_evidence_classification(
+            uuid4(),
+            EvidenceClassificationAmendmentRequest(
+                claim_type="association",
+                note="Correct classification.",
+            ),
+        )
 
 
 def test_research_case_model_policy_defaults_to_local_only_and_persists(tmp_path) -> None:
