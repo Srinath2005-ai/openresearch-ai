@@ -8,13 +8,13 @@ from openresearch.contracts.identity import (
     OrganizationCreateRequest,
     VerifiedExternalIdentity,
     WorkspaceKind,
+    WorkspacePermission,
     WorkspaceRole,
 )
 from openresearch.security.authorization import (
     AuthorizationError,
     require_workspace_permission,
 )
-from openresearch.contracts.identity import WorkspacePermission
 from openresearch.storage.identity import (
     IdentityNotFoundError,
     SQLiteIdentityStore,
