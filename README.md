@@ -8,6 +8,8 @@ OpenResearch AI is intended to help researchers turn a scientific question into 
 
 > **Target direction:** OpenResearch AI is evolving toward a disease-agnostic, study-design-aware research landscape engine. The target is to discover relevant work across declared scholarly sources, read legally accessible full text, extract source-located study evidence, compare findings, and report what was performed, explicitly not performed, not reported, inaccessible, or not found in the reviewed corpus. This is a roadmap capability, not a claim about the current implementation. See the [Universal Research Engine specification](project-management/UNIVERSAL_RESEARCH_ENGINE.md).
 
+> **Adopted product roadmap:** biomedical-first scope across diseases and study types, React + TypeScript as the primary UI, and hybrid cloud/local model infrastructure. The initial React case-and-chat vertical slice is committed under `frontend/`; it still requires local typecheck, production build, and browser validation. The existing Streamlit UI remains available during migration. See the [nine-phase delivery roadmap](project-management/INTEGRATION_PLAN.md) and [ADR 0004](project-management/decisions/0004-nine-phase-react-biomedical-hybrid-roadmap.md).
+
 ## What the current application can do
 
 ### Research planning and conversation
