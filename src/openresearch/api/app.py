@@ -18,6 +18,7 @@ from openresearch.contracts.analysis import PathwayEnrichmentRequest
 from openresearch.contracts.datasets import GeoSeriesMatrixInspection
 from openresearch.contracts.docking import DockingRequest
 from openresearch.contracts.evidence import (
+    EvidenceClassificationAmendmentRequest,
     EvidenceInput,
     EvidenceRecord,
     EvidenceReviewEvent,
@@ -59,6 +60,7 @@ from openresearch.reports.generator import build_research_report
 from openresearch.storage.artifacts import ArtifactStorageError, ArtifactWorkspace
 from openresearch.storage.evidence import (
     DuplicateSourceError,
+    EvidenceConflictError,
     EvidenceNotFoundError,
     ResearchCaseNotFoundError,
     SourceNotFoundError,
@@ -1355,6 +1357,39 @@ def create_app(
             review_status=review_status,
             limit=limit,
         )
+
+    @app.patch(
+        "/api/v1/research/evidence/{evidence_id}/classification",
+        response_model=EvidenceRecord,
+    )
+    def amend_evidence_classification(
+        evidence_id: UUID,
+        request: EvidenceClassificationAmendmentRequest,
+    ) -> EvidenceRecord:
+        """Correct classification on an unreviewed claim with an audit record."""
+        try:
+            return app.state.evidence_store.amend_evidence_classification(
+                evidence_id,
+                request,
+            )
+        except EvidenceNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except EvidenceConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.get(
+        "/api/v1/research/evidence/{evidence_id}/classification-amendments",
+    )
+    def list_evidence_classification_amendments(evidence_id: UUID):
+        """Return the append-only history of claim-classification corrections."""
+        if app.state.evidence_store.get_evidence(evidence_id) is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Evidence {evidence_id} does not exist",
+            )
+        return app.state.evidence_store.list_classification_amendments(evidence_id)
 
     @app.post(
         "/api/v1/research/evidence/{evidence_id}/review",
