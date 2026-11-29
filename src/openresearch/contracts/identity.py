@@ -4,10 +4,11 @@ AuthenticatedPrincipal must be created from a verified authentication context.
 Never construct it directly from untrusted request-body fields or arbitrary headers.
 """
 
+from datetime import datetime
 from enum import Enum
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, model_validator
 
 
 class WorkspaceKind(str, Enum):
