@@ -11,6 +11,8 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from openresearch.contracts.evidence import (
+    EvidenceClassificationAmendmentEvent,
+    EvidenceClassificationAmendmentRequest,
     EvidenceInput,
     EvidenceRecord,
     EvidenceReviewEvent,
@@ -38,6 +40,10 @@ class ResearchCaseNotFoundError(LookupError):
 
 class EvidenceNotFoundError(LookupError):
     """Raised when an evidence record does not exist."""
+
+
+class EvidenceConflictError(RuntimeError):
+    """Raised when an evidence record is not eligible for amendment."""
 
 
 def _utc_now() -> datetime:
@@ -129,6 +135,15 @@ class SQLiteEvidenceStore:
                     previous_status TEXT NOT NULL,
                     new_status TEXT NOT NULL,
                     note TEXT,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS evidence_classification_amendments (
+                    amendment_id TEXT PRIMARY KEY,
+                    evidence_id TEXT NOT NULL REFERENCES evidence(evidence_id),
+                    previous_claim_type TEXT NOT NULL,
+                    new_claim_type TEXT NOT NULL,
+                    note TEXT NOT NULL,
                     created_at TEXT NOT NULL
                 );
 
@@ -391,6 +406,78 @@ class SQLiteEvidenceStore:
                 (str(evidence_id),),
             ).fetchone()
         return self._evidence_from_row(row) if row is not None else None
+
+    def amend_evidence_classification(
+        self,
+        evidence_id: UUID,
+        amendment: EvidenceClassificationAmendmentRequest,
+    ) -> EvidenceRecord:
+        """Correct an unreviewed claim classification and append an immutable event."""
+        now = _utc_now()
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM evidence WHERE evidence_id = ?",
+                (str(evidence_id),),
+            ).fetchone()
+            if row is None:
+                raise EvidenceNotFoundError(f"Evidence {evidence_id} does not exist")
+            if row["review_status"] != "unreviewed":
+                raise EvidenceConflictError(
+                    "Only unreviewed evidence claims can have their classification amended"
+                )
+            previous_claim_type = row["claim_type"]
+            if previous_claim_type == amendment.claim_type:
+                raise ValueError("The claim already has the requested classification")
+            connection.execute(
+                "UPDATE evidence SET claim_type = ? WHERE evidence_id = ?",
+                (amendment.claim_type, str(evidence_id)),
+            )
+            connection.execute(
+                """
+                INSERT INTO evidence_classification_amendments (
+                    amendment_id, evidence_id, previous_claim_type,
+                    new_claim_type, note, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(uuid4()),
+                    str(evidence_id),
+                    previous_claim_type,
+                    amendment.claim_type,
+                    amendment.note,
+                    now.isoformat(),
+                ),
+            )
+            updated = connection.execute(
+                "SELECT * FROM evidence WHERE evidence_id = ?",
+                (str(evidence_id),),
+            ).fetchone()
+        return self._evidence_from_row(updated)
+
+    def list_classification_amendments(
+        self,
+        evidence_id: UUID,
+    ) -> list[EvidenceClassificationAmendmentEvent]:
+        """Return immutable classification-correction history for one claim."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT * FROM evidence_classification_amendments
+                WHERE evidence_id = ?
+                ORDER BY created_at ASC, amendment_id ASC
+                """,
+                (str(evidence_id),),
+            ).fetchall()
+        return [
+            EvidenceClassificationAmendmentEvent.model_validate(
+                {
+                    **dict(row),
+                    "amendment_id": row["amendment_id"],
+                    "evidence_id": row["evidence_id"],
+                }
+            )
+            for row in rows
+        ]
 
     def review_evidence(
         self,
