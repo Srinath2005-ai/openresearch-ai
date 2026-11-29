@@ -42,7 +42,7 @@ For every research task, the platform should answer:
 
 ## 4. Accepted product decisions
 
-The accepted decisions are recorded in [ADR 0003](decisions/0003-hybrid-supervised-multiuser-architecture.md) and [ADR 0004](decisions/0004-nine-phase-react-biomedical-hybrid-roadmap.md).
+The accepted decisions are recorded in [ADR 0003](decisions/0003-hybrid-supervised-multiuser-architecture.md) and [ADR 0005](decisions/0005-nine-phase-react-biomedical-hybrid-roadmap.md).
 
 | Dimension | Decision | Implementation meaning |
 |---|---|---|
