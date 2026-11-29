@@ -286,7 +286,7 @@ def create_app(
     @app.post("/api/v1/research/plans", response_model=ResearchPlan)
     async def create_research_plan(
         request: ResearchRequest,
-        research_id: UUID | None = Query(default=None),
+        research_id: Annotated[UUID | None, Query()] = None,
     ) -> ResearchPlan:
         """Generate a plan using policy persisted on its research case."""
         active_planner: ResearchPlanner | None = app.state.planner
@@ -493,7 +493,7 @@ def create_app(
                         yield "data: " + json.dumps({"token": chunk}, ensure_ascii=False) + "\n\n"
                 reply = "".join(chunks).strip()
                 if not reply:
-                    yield 'event: error\ndata: {"detail":"The model returned an empty response."}\n\n'
+                    yield (\n                        'event: error\\n'\n                        'data: {"detail":"The model returned an empty response."}\\n\\n'\n                    )
                     return
                 app.state.execution_store.add_message(
                     conversation_id, "assistant", reply, "text"
