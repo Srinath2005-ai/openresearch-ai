@@ -16,7 +16,7 @@ from openresearch.llm.gateway import (
     ProviderKind,
     ProviderRoute,
 )
-from openresearch.llm.openai_compatible import ModelGatewayError
+from openresearch.llm.openai_compatible import ModelConfigurationError, ModelGatewayError
 
 ResponseT = TypeVar("ResponseT", bound=BaseModel)
 
@@ -280,3 +280,25 @@ def test_stream_cancellation_is_audited_and_does_not_switch_provider():
     assert cloud.calls == 0
     assert len(events) == 1
     assert events[0].outcome == "cancelled"
+
+
+def test_from_env_rejects_cloud_allowlist_outside_hybrid_policy(monkeypatch):
+    for name in (
+        "OPENRESEARCH_LOCAL_LLM_BASE_URL",
+        "OPENRESEARCH_LOCAL_LLM_MODEL",
+        "OPENRESEARCH_LOCAL_LLM_API_KEY",
+        "OPENRESEARCH_LOCAL_LLM_TIMEOUT_SECONDS",
+        "OPENRESEARCH_LOCAL_LLM_TASKS",
+        "OPENRESEARCH_LLM_BASE_URL",
+        "OPENRESEARCH_LLM_MODEL",
+        "OPENRESEARCH_LLM_API_KEY",
+        "OPENRESEARCH_LLM_TIMEOUT_SECONDS",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("OPENRESEARCH_CLOUD_LLM_BASE_URL", "https://cloud.example/v1")
+    monkeypatch.setenv("OPENRESEARCH_CLOUD_LLM_MODEL", "test-model")
+    monkeypatch.setenv("OPENRESEARCH_DEFAULT_MODEL_DATA_POLICY", "cloud_allowed")
+    monkeypatch.setenv("OPENRESEARCH_APPROVED_CLOUD_PROVIDERS", "cloud")
+
+    with pytest.raises(ModelConfigurationError, match="only be set"):
+        HybridModelGateway.from_env()
