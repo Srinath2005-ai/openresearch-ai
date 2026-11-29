@@ -663,7 +663,7 @@ with tabs[2]:
                     st.markdown(f"[Open PubMed record]({article['url']})")
                     col_a, col_b = st.columns(2)
                     with col_a:
-                        if st.button("Fetch abstract", key=f"abstract_{article['pmid']}"):
+                        if st.button("Fetch abstract", key=f"fetch_abstract_{article['pmid']}"):
                             abstract = api_json(
                                 "GET",
                                 f"/api/v1/literature/pubmed/{article['pmid']}/abstract",
