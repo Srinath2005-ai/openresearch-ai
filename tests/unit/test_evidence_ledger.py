@@ -4,6 +4,7 @@ from uuid import uuid4
 
 import pytest
 
+from openresearch.contracts.model import ModelDataPolicy
 from openresearch.contracts.evidence import (
     EvidenceInput,
     EvidenceReviewRequest,
@@ -158,3 +159,48 @@ def test_review_decisions_are_recorded_as_append_only_events(tmp_path) -> None:
         ("accepted", "needs_revision"),
     ]
     assert events[0].note.startswith("Claim location")
+
+
+def test_research_case_model_policy_defaults_to_local_only_and_persists(tmp_path) -> None:
+    database_path = tmp_path / "policy.sqlite3"
+    store = SQLiteEvidenceStore(database_path)
+    case = create_case(store)
+
+    assert case.model_data_policy == ModelDataPolicy.LOCAL_ONLY
+    assert case.approved_cloud_providers == []
+    assert SQLiteEvidenceStore(database_path).list_cases() == [case]
+
+
+def test_trusted_case_policy_update_requires_explicit_hybrid_allowlist(tmp_path) -> None:
+    store = SQLiteEvidenceStore(tmp_path / "policy.sqlite3")
+    case = create_case(store)
+
+    with pytest.raises(ValueError, match="only for hybrid_approved"):
+        store.set_case_model_policy(
+            case.research_id,
+            ModelDataPolicy.CLOUD_ALLOWED,
+            approved_cloud_providers=["cloud"],
+        )
+
+    with pytest.raises(ValueError, match="must be unique"):
+        store.set_case_model_policy(
+            case.research_id,
+            ModelDataPolicy.HYBRID_APPROVED,
+            approved_cloud_providers=["cloud", "cloud"],
+        )
+
+    updated = store.set_case_model_policy(
+        case.research_id,
+        ModelDataPolicy.HYBRID_APPROVED,
+        approved_cloud_providers=["cloud-eu"],
+    )
+    assert updated.model_data_policy == ModelDataPolicy.HYBRID_APPROVED
+    assert updated.approved_cloud_providers == ["cloud-eu"]
+    assert store.list_cases()[0] == updated
+
+
+def test_trusted_case_policy_update_rejects_unknown_case(tmp_path) -> None:
+    store = SQLiteEvidenceStore(tmp_path / "policy.sqlite3")
+
+    with pytest.raises(ResearchCaseNotFoundError):
+        store.set_case_model_policy(uuid4(), ModelDataPolicy.CLOUD_ALLOWED)
