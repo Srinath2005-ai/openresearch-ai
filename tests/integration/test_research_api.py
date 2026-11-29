@@ -115,8 +115,12 @@ def test_research_case_cannot_set_cloud_policy_from_public_request() -> None:
 
     assert response.status_code == 422
 
-def test_unreviewed_evidence_classification_can_be_corrected_with_audit_history() -> None:
-    app = create_app(load_from_environment=False)
+
+def test_unreviewed_evidence_classification_can_be_corrected_with_audit_history(tmp_path) -> None:
+    app = create_app(
+        load_from_environment=False,
+        database_path=tmp_path / "evidence-amendment.sqlite3",
+    )
 
     case_response = request_api(
         app,
