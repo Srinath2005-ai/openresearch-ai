@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID, uuid4
 
+from openresearch.contracts.model import ModelDataPolicy
 from openresearch.contracts.evidence import (
     EvidenceInput,
     EvidenceRecord,
@@ -141,11 +142,27 @@ class SQLiteEvidenceStore:
                     ON evidence_review_events(evidence_id, created_at);
                 """
             )
+            columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(research_cases)")
+            }
+            if "model_data_policy" not in columns:
+                connection.execute(
+                    "ALTER TABLE research_cases ADD COLUMN "
+                    "model_data_policy TEXT NOT NULL DEFAULT 'local_only'"
+                )
+            if "approved_cloud_providers_json" not in columns:
+                connection.execute(
+                    "ALTER TABLE research_cases ADD COLUMN "
+                    "approved_cloud_providers_json TEXT NOT NULL DEFAULT '[]'"
+                )
 
     @staticmethod
     def _case_from_row(row: sqlite3.Row) -> ResearchCaseRecord:
         data = dict(row)
         data["constraints"] = json.loads(data.pop("constraints_json"))
+        data["approved_cloud_providers"] = json.loads(
+            data.pop("approved_cloud_providers_json")
+        )
         return ResearchCaseRecord.model_validate(data)
 
     @staticmethod
@@ -171,8 +188,9 @@ class SQLiteEvidenceStore:
             connection.execute(
                 """
                 INSERT INTO research_cases (
-                    research_id, question, discipline, context, constraints_json, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?)
+                    research_id, question, discipline, context, constraints_json, created_at,
+                    model_data_policy, approved_cloud_providers_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     str(record.research_id),
@@ -181,6 +199,8 @@ class SQLiteEvidenceStore:
                     record.context,
                     json.dumps(record.constraints, ensure_ascii=False),
                     record.created_at.isoformat(),
+                    record.model_data_policy.value,
+                    json.dumps(record.approved_cloud_providers, ensure_ascii=False),
                 ),
             )
         return record
@@ -193,6 +213,46 @@ class SQLiteEvidenceStore:
                 (limit,),
             ).fetchall()
         return [self._case_from_row(row) for row in rows]
+
+    def set_case_model_policy(
+        self,
+        research_id: UUID,
+        policy: ModelDataPolicy,
+        *,
+        approved_cloud_providers: list[str] | tuple[str, ...] = (),
+    ) -> ResearchCaseRecord:
+        """Update a case policy for trusted application administration only.
+
+        Do not expose this method through an unauthenticated route. A future API
+        must require an authenticated workspace owner and verify project access.
+        """
+        providers = [provider.strip() for provider in approved_cloud_providers]
+        if any(not provider or len(provider) > 100 for provider in providers):
+            raise ValueError("Cloud provider IDs must be non-empty and at most 100 characters")
+        if len(providers) != len(set(providers)):
+            raise ValueError("Cloud provider IDs must be unique")
+        if policy != ModelDataPolicy.HYBRID_APPROVED and providers:
+            raise ValueError("Cloud provider allowlists are valid only for hybrid_approved policy")
+        with self._connect() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE research_cases
+                SET model_data_policy = ?, approved_cloud_providers_json = ?
+                WHERE research_id = ?
+                """,
+                (
+                    policy.value,
+                    json.dumps(providers, ensure_ascii=False),
+                    str(research_id),
+                ),
+            )
+            if cursor.rowcount != 1:
+                raise ResearchCaseNotFoundError(f"Research case {research_id} does not exist")
+            row = connection.execute(
+                "SELECT * FROM research_cases WHERE research_id = ?",
+                (str(research_id),),
+            ).fetchone()
+        return self._case_from_row(row)
 
     def add_source(self, source: SourceInput) -> SourceRecord:
         """Register source metadata without downloading or asserting source validity."""
