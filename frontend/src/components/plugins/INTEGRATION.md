@@ -1,10 +1,17 @@
 # React plugin host integration contract
 
-The host is deliberately passive. The main application owns the request to the backend plugin-status endpoint, its loading/error state, and the active project selection. The host does not fetch, cache, or infer plugin state.
+The plugin host is deliberately passive. The main application owns fetching plugin
+status, loading/error state, refresh behavior, and active project selection. The
+host does not call the API or infer plugin lifecycle state.
 
-## Required backend status payload
+## Backend status contract
 
-Workstream 01 should expose a read-only status response (proposed route: `GET /api/v1/plugins`) with this shape. The API layer may adapt the backend model into these frontend names, but it must preserve the backend's actual lifecycle values and booleans.
+Workstream 01 should expose a read-only status response. The proposed route is
+`GET /api/v1/plugins`; the exact route remains an integration dependency until
+the backend workstream publishes it.
+
+The response should match `PluginRuntimeSnapshot` from
+`frontend/src/plugins/types.ts`:
 
 ```ts
 interface PluginRuntimeSnapshot {
@@ -29,31 +36,51 @@ interface PluginRuntimeStatus {
     | "incompatible";
   version?: string | null;
   message?: string | null;
-  capabilities?: string[];
+  capabilities?: readonly string[];
 }
 ```
 
-`message` must be safe for display: no traceback, filesystem path, credential, or other secret. The frontend renders a contribution only when the matching status explicitly reports `installed`, `enabled`, `compatible`, and `ready` as `true` and `state === "enabled"`. Missing status, failed status requests, and backend-unknown plugin IDs never cause a frontend import.
+These are backend-owned facts. The frontend mounts a feature component only when
+the matching record explicitly reports `installed`, `enabled`, `compatible`,
+and `ready` as `true`, with `state === "enabled"`. A missing record or failed
+status request never causes a component import. The optional `message` must be
+safe for display and must not contain tracebacks, filesystem paths, credentials,
+or other secrets.
 
-## Minimal `App` integration
+## Minimal application integration
 
-1. Fetch `GET /api/v1/plugins` on application startup and when workspace/plugin configuration changes. Keep the result in application state; refresh after enable/disable or configuration changes.
-2. Map the selected case/project into the host-owned scope. The current React case model uses `research_id`, so map it to `project_id` do not let plugin components select a different project.
-3. Wrap the shell areas in one `PluginHost` and place a `PluginSlot` where each approved contribution belongs.
+1. Add a typed API-client method that returns `Promise<PluginRuntimeSnapshot>`
+   from the backend status endpoint. Keep the request and refresh behavior in
+   `App`, not inside `PluginHost`.
+2. Maintain a `PluginHostState` value in application state. Set
+   `{ phase: "loading", statuses: [] }` while loading, `{ phase: "ready",
+   statuses: snapshot.plugins }` after success, and `{ phase: "error",
+   statuses: [], errorMessage }` after failure. Refresh when workspace/plugin
+   configuration changes and after plugin configuration actions.
+3. Pass the currently selected project from the core application. The existing
+   `ResearchCase` type uses `research_id`, so map it to `project_id`; plugin
+   components must not establish a competing active-project selection.
+4. Wrap the relevant shell areas in one `PluginHost` and place a `PluginSlot`
+   at each approved extension point.
 
 ```tsx
-const [pluginPhase, setPluginPhase] = useState("loading");
-const [tpluginStatuses, setPluginStatuses] = useState<PluginRuntimeStatus[]>([]);
-const [pluginError, setPluginError] = useState<string>();
+const [pluginState, setPluginState] = useState<PluginHostState>({
+  phase: "loading",
+  statuses: [],
+});
 
-// In the existing App data-loading effect, call the typed API client and set:
-// setPluginStatuses(snapshot.plugins); setPluginPhase("ready");
-// On failure: setPluginError(message); setPluginPhase("error").
+// In the existing App data-loading effect:
+// const snapshot = await getPluginStatus();
+// setPluginState({ phase: "ready", statuses: snapshot.plugins });
+// On failure:
+// setPluginState({ phase: "error", statuses: [], errorMessage: message });
 
-<PluginHost
-  state={{ phase: pluginPhase, statuses: pluginStatuses, errorMessage: pluginError }}
-  project={selectedCase ? { project_id: selectedCase.research_id } : null}
->
+const projectScope = selectedCase
+  ? { project_id: selectedCase.research_id }
+  : null;
+
+<PluginHost state={pluginState} project={projectScope}>
+  {/* Place each slot at its corresponding shell location. */}
   <PluginSlot name="sidebar.tools" />
   <PluginSlot name="project.overview" />
   <PluginSlot name="research.plan.configuration" />
@@ -64,32 +91,50 @@ const [pluginError, setPluginError] = useState<string>();
 </PluginHost>
 ```
 
-The example shows placement only; the slots should be inserted at their corresponding shell locations, not placed together in one visual container.
+The snippet shows the exact props; the seven slots belong in their corresponding
+sidebar, project, research, chat, message, and settings areas rather than in one
+shared visual container.
 
-## Plugin contribution contract
+## Contribution and hook contract
 
-A compiled feature module exports a `FrontendPlugin` with stable metadata and contributions. The feature module must be added to `frontend/src/plugins/registry.ts` with an explicit static import. The plugin receives:
+A compiled feature module exports a `FrontendPlugin` descriptor and one or more
+`PluginContribution` entries. Each contribution provides a stable ID, an
+approved `PluginSlotId`, a React component, and an optional numeric display
+order.
 
-- `project: PluginProjectScope | null` — current core-selected project/workspace scope;
-- `plugin: FrontendPluginDescriptor` – compile-time metadata;
-- `runtime: PluginRuntimeStatus` – backend lifecycle/capability data.
+The component receives `PluginContributionProps`:
 
-A contribution may call `usePluginHost()` from `frontend/src/components/plugins/PluginHost.ts` to read the same host context. It must not keep a competing active-project state. Feature APi requests should use the plugin's namespaced endpoint and the supplied project scope, with normal backend authorization still enforced.
+- `project: PluginProjectScope | null` — the active core-selected project scope;
+- `plugin: FrontendPluginDescriptor` — compile-time plugin metadata;
+- `runtime: PluginRuntimeStatus` — current backend lifecycle and capabilities.
+
+A contribution may call `usePluginHost()` from
+`frontend/src/components/plugins/PluginHost.ts` to read the same host context.
+The hook throws when used outside `PluginHost`. Do not keep a second project
+selection in plugin state. Feature API calls should use the plugin's namespaced
+API routes and the supplied project scope; normal backend authorization remains
+mandatory.
 
 ## Security and lifecycle boundary
 
-- `frontendPluginRegistry` is the only production allowlist. Only reviewed static imports belong there.
-- Backend metadata controls visibility/readiness, never executable code, module paths, URLs, or import specifiers.
-- Disabled, unavailable, incompatible, and failed plugins render a status message; their feature component is not mounted.
-- A frontend gate is usability only. The backend must enforce identity, project permissions, plugin enablement, and tool approvals on every API request.
-- The `settings.plugins` slot lists installed backend plugins, including a clear unavailable state when an installed backend plugin has no allowlisted frontend module in this build.
+- `frontendPluginRegistry` is the only production code allowlist. Entries must
+  be added through explicit static imports from reviewed feature modules.
+- Backend metadata controls whether an allowlisted component may render. It
+  never supplies executable code, module paths, URLs, or import specifiers.
+- Disabled, unavailable, incompatible, failed, or transitional plugins show a
+  status message; their feature components are not mounted.
+- The `settings.plugins` slot lists backend-installed plugins and identifies
+  those that lack a frontend module in this application build.
+- Frontend gates improve usability only. The backend must enforce identity,
+  project permissions, plugin enablement, and tool approvals for every API call.
 
 ## Tests
 
-After `npm install`, run the registry and server-rendered slot tests from `frontend/` on Node 22.12 or newer:
+After installing the existing frontend dependencies, run from `frontend/` on
+Node 22.12 or newer:
 
 ```bash
 node --experimental-strip-types --test \
   src/plugins/__tests__/registry.test.ts \
-  src/components/plugins/__tests__/PluginSlot.ts
- ``
+  src/components/plugins/__tests__/PluginSlot.test.ts
+```
