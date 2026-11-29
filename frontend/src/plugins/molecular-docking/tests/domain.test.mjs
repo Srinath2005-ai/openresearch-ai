@@ -110,3 +110,14 @@ test("requires integer-only Vina execution limits", () => {
   assert.ok(validateDockingParameters({ ...valid, exhaustiveness: 8.5 }).some((item) => item.includes("whole number")));
   assert.ok(validateDockingParameters({ ...valid, timeout_seconds: 900.5 }).some((item) => item.includes("whole number")));
 });
+
+test("rejects blank or non-finite numeric fields rather than coercing them to zero", () => {
+  const valid = {
+    justification: "A biologically motivated binding-site hypothesis was selected from reviewed structural evidence.",
+    center_x: 0, center_y: 0, center_z: 0,
+    size_x: 20, size_y: 20, size_z: 20,
+    exhaustiveness: 8, num_modes: 9, cpu_count: 2, timeout_seconds: 900,
+  };
+  assert.ok(validateDockingParameters({ ...valid, center_x: Number.NaN }).some((item) => item.includes("center_x")));
+  assert.ok(validateDockingParameters({ ...valid, size_z: Number.NaN }).some((item) => item.includes("size_z")));
+});

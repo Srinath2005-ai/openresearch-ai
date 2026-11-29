@@ -85,6 +85,10 @@ function valueAsText(value: unknown): string {
   return typeof value === "string" || typeof value === "number" ? String(value) : "—";
 }
 
+function parseNumberInput(value: string): number {
+  return value.trim().length > 0 ? Number(value) : Number.NaN;
+}
+
 function makeRequest(
   justification: string,
   receptorFile: File,
@@ -106,16 +110,16 @@ function makeRequest(
     justification,
     receptor_filename: receptorFile.name,
     ligand_filename: ligandFile.name,
-    center_x: Number(values.centerX),
-    center_y: Number(values.centerY),
-    center_z: Number(values.centerZ),
-    size_x: Number(values.sizeX),
-    size_y: Number(values.sizeY),
-    size_z: Number(values.sizeZ),
-    exhaustiveness: Number(values.exhaustiveness),
-    num_modes: Number(values.numModes),
-    cpu_count: Number(values.cpuCount),
-    timeout_seconds: Number(values.timeoutSeconds),
+    center_x: parseNumberInput(values.centerX),
+    center_y: parseNumberInput(values.centerY),
+    center_z: parseNumberInput(values.centerZ),
+    size_x: parseNumberInput(values.sizeX),
+    size_y: parseNumberInput(values.sizeY),
+    size_z: parseNumberInput(values.sizeZ),
+    exhaustiveness: parseNumberInput(values.exhaustiveness),
+    num_modes: parseNumberInput(values.numModes),
+    cpu_count: parseNumberInput(values.cpuCount),
+    timeout_seconds: parseNumberInput(values.timeoutSeconds),
   };
 }
 
