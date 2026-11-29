@@ -168,6 +168,26 @@ class EvidenceReviewRequest(BaseModel):
     note: str | None = Field(default=None, max_length=2_000)
 
 
+class EvidenceClassificationAmendmentRequest(BaseModel):
+    """Correct claim classification before formal evidence review."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    claim_type: ClaimType
+    note: str = Field(min_length=3, max_length=2_000)
+
+
+class EvidenceClassificationAmendmentEvent(BaseModel):
+    """Immutable history entry for a correction to claim classification."""
+
+    amendment_id: UUID
+    evidence_id: UUID
+    previous_claim_type: ClaimType
+    new_claim_type: ClaimType
+    note: str
+    created_at: datetime
+
+
 class EvidenceReviewEvent(BaseModel):
     """Immutable history entry for a change in evidence review status."""
 
