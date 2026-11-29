@@ -42,17 +42,23 @@ The project is delivered as end-to-end vertical slices. Retain and harden the ex
 
 **Exit condition:** chat streams a useful response quickly and policy tests prove forbidden project content cannot reach remote providers, including through fallback.
 
-## Phase 3 — Literature retrieval and evidence quality
+## Phase 3 — Universal research discovery, full-text ingestion, and evidence mapping
 
-- Extend beyond the current PubMed metadata/abstract connector to selected sources such as Europe PMC, OpenAlex, and Crossref.
-- Add license/access-aware full-text retrieval and document parsing.
-- Preserve source IDs, DOI/PMID/PMCID, version, license, retrieval timestamp, and section/page locators.
-- Add hybrid lexical/semantic retrieval only when a benchmark shows improvement.
-- Store claims independently from generated prose and link them to exact source passages or actual tool artifacts.
-- Represent supporting, contradictory, and uncertain evidence.
-- Build citation-support and source-coverage evaluations.
+**Detailed target:** [Universal Research Engine specification](UNIVERSAL_RESEARCH_ENGINE.md)
 
-**Exit condition:** answers distinguish metadata, abstract, and full-text access and material scientific claims are traceable to specific source locations.
+- Make the research workflow disease-agnostic and study-design-aware. The first complete domain pack is biomedical; other disciplines require their own profiles and evaluation sets.
+- Add provider-neutral scholarly connectors for OpenAlex and Crossref alongside PubMed; add Europe PMC for biomedical full-text-aware discovery and retrieval. Preserve connector-specific limits and failures.
+- Generate explicit search strategies from the research question, execute and paginate every declared source, deduplicate records, and persist exact queries, timestamps, result counts, screening decisions, and exclusions.
+- Add a coverage manifest. Never claim "all papers" or global novelty; state exactly which sources and records were searched, screened, retrieved, inaccessible, or excluded.
+- Add rights/access-aware full-text resolution. Retrieve only legally accessible or user-authorized content; never bypass paywalls or redistribute restricted documents.
+- Store immutable originals and checksums; parse PDF, XML, and HTML into sections, paragraphs, tables, figures, references, and supplements with stable source locators and parse-completeness warnings.
+- Add a universal study core schema plus study-design profiles. Extract research aims, designs, population/model, sample sizes, data, methods, outcomes, results, numerical estimates, limitations, author-stated future work, funding/conflicts, and data/code availability.
+- Link every material extracted fact to an exact passage and document locator. Validate numbers, units, identifiers, and statistics; flag unsupported or uncertain claims rather than synthesizing them as facts.
+- Represent research activity statuses distinctly: performed, explicitly not performed, failed/negative, not reported, not found in the reviewed corpus, inaccessible, conflicting, uncertain, and ongoing.
+- Produce a study map, evidence matrix, findings/contradictions, coverage report, and source-linked gap analysis. Add PRISMA-compatible reporting when the task is conducted as a systematic review.
+- Retain the existing manual evidence ledger as a human review and correction layer; do not silently promote AI extraction to accepted evidence.
+
+**Exit condition:** a bounded multi-source review can discover, deduplicate, retrieve permitted full text, parse and extract a benchmark set spanning multiple biomedical study designs, and produce a coverage-audited research landscape where every material claim has a source locator and "not done" is never inferred from silence.
 
 ## Phase 4 — Supervised research-agent runtime
 
@@ -93,7 +99,8 @@ The project is delivered as end-to-end vertical slices. Retain and harden the ex
 
 ## Phase 7 — Evaluation and release readiness
 
-- Create benchmark sets for literature questions, citation verification, tool selection, planning, scientific validation, and cross-tenant security.
+- Create benchmark sets across multiple diseases and study designs for literature coverage, full-text parsing, study classification, extraction, citation verification, contradiction handling, gap-status accuracy, tool selection, planning, scientific validation, and cross-tenant security.
+- Maintain manually annotated gold sets with independent reviewers; measure extraction accuracy and citation support by study profile.
 - Independently review scientific conclusions and analysis inputs.
 - Measure task completion, citation support, recovery, privacy enforcement, latency, and cost.
 - Test provider outages, malformed model outputs, timeouts, worker failures, approval expiry, and partial completion.
