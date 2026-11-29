@@ -30,3 +30,10 @@ Record significant decisions with date, status, context, decision, alternatives,
 - **Context:** The initial use case explores OSMR-related biology in schizophrenia.
 - **Decision:** Assess research capability and evidence quality without assuming OSMR is causal or therapeutically valid.
 - **Consequences:** Reports must present uncertainty, counterevidence, and limits of computational evidence.
+
+## ADR-0005 — Nine-phase React, biomedical-first, hybrid product roadmap
+- **Status:** Accepted
+- **Date:** 2026-11-29
+- **Context:** The prototype is moving toward a unified research product with a modern frontend, evaluated hybrid model routing, autonomous-but-supervised workflows, broad literature analysis, and biomedical-first domain coverage.
+- **Decision:** Adopt the nine-phase delivery order in [INTEGRATION_PLAN.md](../INTEGRATION_PLAN.md). React + TypeScript + Vite becomes the primary frontend; Streamlit remains supported during migration. Biomedical research across diseases and study designs is the first validated domain. Model calls remain behind the hybrid, policy-aware gateway.
+- **Consequences:** Delivery is sequenced by dependencies and end-to-end acceptance tests. Existing FastAPI and Streamlit scientific workflows are preserved. Security, validation, privacy and provenance remain cross-cutting from the first phase.
