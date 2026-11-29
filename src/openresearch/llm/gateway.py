@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel
 
+from openresearch.contracts.model import ModelDataPolicy
 from openresearch.llm.openai_compatible import (
     ModelConfigurationError,
     ModelGatewayError,
@@ -32,14 +33,6 @@ class ModelTask(StrEnum):
     STRUCTURED_PLANNING = "structured_planning"
     EVIDENCE_SYNTHESIS = "evidence_synthesis"
     EMBEDDINGS = "embeddings"
-
-
-class ModelDataPolicy(StrEnum):
-    """Maximum remote data egress permitted for a project/request."""
-
-    LOCAL_ONLY = "local_only"
-    HYBRID_APPROVED = "hybrid_approved"
-    CLOUD_ALLOWED = "cloud_allowed"
 
 
 class ProviderKind(StrEnum):
