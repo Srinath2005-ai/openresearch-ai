@@ -55,6 +55,11 @@ def generate_report(
             path=report_path,
             provenance={
                 "generator": "OpenResearch AI template report generator",
+                "research_id": str(run.research_id),
+                "run_id": str(run.run_id),
+                "input_evidence_ids": [str(item.evidence_id) for item in evidence],
+                "input_source_ids": [str(item.source_id) for item in sources],
+                "input_artifact_ids": [str(item.artifact_id) for item in artifacts_before_report],
                 "included_evidence_count": len(evidence),
                 "included_source_count": len(sources),
                 "included_event_count": len(events),
