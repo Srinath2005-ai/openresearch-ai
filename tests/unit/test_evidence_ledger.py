@@ -113,6 +113,25 @@ def test_evidence_is_persisted_scoped_and_unreviewed_by_default(tmp_path) -> Non
     assert reopened_store.list_evidence(research_id=case.research_id) == [evidence]
 
 
+def test_sources_for_research_excludes_sources_only_used_by_other_projects(tmp_path) -> None:
+    store = SQLiteEvidenceStore(tmp_path / "evidence-scope.sqlite3")
+    case_a = create_case(store)
+    case_b = create_case(store)
+    source_a = create_source(store)
+    source_b = store.add_source(
+        SourceInput(
+            source_type="journal_article",
+            title="A different study for another project",
+            doi="10.1234/another.project.source",
+        )
+    )
+    store.add_evidence(create_evidence(case_a.research_id, source_a.source_id))
+    store.add_evidence(create_evidence(case_b.research_id, source_b.source_id))
+
+    assert store.list_sources_for_research(case_a.research_id) == [source_a]
+    assert store.list_sources_for_research(case_b.research_id) == [source_b]
+
+
 def test_duplicate_doi_is_rejected(tmp_path) -> None:
     store = SQLiteEvidenceStore(tmp_path / "evidence.sqlite3")
     create_source(store)
