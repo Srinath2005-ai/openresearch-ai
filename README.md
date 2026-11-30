@@ -82,6 +82,16 @@ Configure a local OpenAI-compatible chat model in the shell that starts the API:
     export OPENRESEARCH_LOCAL_LLM_MODEL="<model-name-served-by-your-endpoint>"
     export OPENRESEARCH_LOCAL_LLM_TASKS="quick_chat"
     export OPENRESEARCH_DEFAULT_MODEL_DATA_POLICY="local_only"
+    export OPENRESEARCH_DEV_IDENTITY_ENABLED="true"
+    export OPENRESEARCH_DEV_IDENTITY_SUBJECT="local-development-user"
+    export OPENRESEARCH_DEV_IDENTITY_NAME="Local development"
+    export OPENRESEARCH_ENABLED_PLUGINS="openresearch.literature-search,openresearch.protein-analysis,openresearch.transcriptomics,openresearch.report-generation,openresearch.molecular-docking"
+
+The development identity and plugin allowlist are server-side settings. Also create
+`frontend/.env.local` with `VITE_OPENRESEARCH_LOCAL_DEV_IDENTITY=true`. The development
+identity is fixed by the server, does not accept identity headers, and is restricted to
+loopback clients. The five plugins are enabled only because their IDs are explicitly
+allowlisted; a missing external service or optional runtime is still reported as unavailable.
 
 For a cloud provider, configure `OPENRESEARCH_CLOUD_LLM_BASE_URL`, `OPENRESEARCH_CLOUD_LLM_MODEL`, and its API key in your local environment or secret manager. Cloud use is disabled until configured and permitted by the research-case data policy. Use the exact endpoint/model identifier exposed by the provider. Never commit provider credentials.
 
