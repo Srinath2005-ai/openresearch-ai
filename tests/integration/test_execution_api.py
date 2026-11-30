@@ -206,11 +206,17 @@ def test_run_approval_conversation_and_report_lifecycle(tmp_path) -> None:
 
 def test_conversation_endpoint_rejects_unconfigured_model(tmp_path) -> None:
     app = create_app(load_from_environment=False, database_path=tmp_path / "app.sqlite3")
+    case = request_api(
+        app,
+        "POST",
+        "/api/v1/research/cases",
+        {"question": "Investigate a test question with sufficient context."},
+    )
     conversation = request_api(
         app,
         "POST",
         "/api/v1/conversations",
-        {"title": "Unconfigured chat"},
+        {"research_id": case.json()["research_id"], "title": "Unconfigured chat"},
     )
     conversation_id = conversation.json()["conversation_id"]
     response = request_api(
