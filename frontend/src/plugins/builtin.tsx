@@ -39,9 +39,9 @@ function descriptor(
 }
 
 export const BUILT_IN_FRONTEND_PLUGINS: readonly FrontendPlugin[] = [
-  descriptor("openresearch.literature_search", "Literature Search", "PubMed search and abstract retrieval", LiteratureContribution),
-  descriptor("openresearch.protein_analysis", "Protein Analysis", "UniProt and AlphaFold", ProteinContribution),
+  descriptor("openresearch.literature-search", "Literature Search", "PubMed search and abstract retrieval", LiteratureContribution),
+  descriptor("openresearch.protein-analysis", "Protein Analysis", "UniProt and AlphaFold", ProteinContribution),
   descriptor("openresearch.transcriptomics", "Transcriptomics", "GEO and transcriptomic analysis", TranscriptomicsContribution),
-  descriptor("openresearch.report_generation", "Report Generation", "Traceable research reports", ReportsContribution),
-  descriptor("openresearch.molecular_docking", "Molecular Docking", "Approval-gated AutoDock Vina", DockingContribution),
+  descriptor("openresearch.report-generation", "Report Generation", "Traceable research reports", ReportsContribution),
+  descriptor("openresearch.molecular-docking", "Molecular Docking", "Approval-gated AutoDock Vina", DockingContribution),
 ];
