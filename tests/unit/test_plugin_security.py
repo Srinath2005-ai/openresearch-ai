@@ -70,9 +70,10 @@ def create_app(*, authenticated: bool, workspace_resolver=None) -> FastAPI:
     return app
 
 
-def test_plugin_status_rejects_requests_without_trusted_principal() -> None:
+def test_plugin_status_fails_closed_when_authentication_is_not_configured() -> None:
     response = TestClient(create_app(authenticated=False)).get("/plugins")
-    assert response.status_code == 401
+    assert response.status_code == 503
+    assert "Keycloak authentication is not configured" in response.json()["detail"]
 
 
 def test_run_authorization_fails_closed_without_project_workspace_mapping() -> None:
