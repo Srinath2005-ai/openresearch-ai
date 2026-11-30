@@ -10,6 +10,8 @@ from openresearch.datasets.geo import GeoClient
 
 
 def attach_test_identity(app) -> None:
+    if getattr(app.state, "_test_identity_middleware", False):
+        return
     user, _workspace = app.state.identity_store.provision_verified_identity(
         VerifiedExternalIdentity(
             issuer="https://test-idp.local/realms/openresearch",
@@ -23,6 +25,9 @@ def attach_test_identity(app) -> None:
     async def attach_principal(request, call_next):
         request.state.authenticated_principal = principal
         return await call_next(request)
+
+
+    app.state._test_identity_middleware = True
 
 
 def request_api(app, method: str, path: str):
