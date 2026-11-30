@@ -173,7 +173,6 @@ def require_run_project_permission(
     permission: WorkspacePermission,
 ) -> AuthorizedRunScope:
     """Resolve run -> project -> workspace, then enforce the requested RBAC permission."""
-    principal = require_authenticated_principal(request)
     store = getattr(request.app.state, "execution_store", None)
     if store is None:
         raise HTTPException(status_code=503, detail="Research execution storage is unavailable.")
@@ -188,7 +187,7 @@ def require_run_project_permission(
         run_id=run.run_id,
         research_id=run.research_id,
         workspace_id=workspace_id,
-        principal=principal,
+        principal=project_scope.principal,
     )
 
 
