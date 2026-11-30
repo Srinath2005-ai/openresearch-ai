@@ -56,6 +56,7 @@ from openresearch.plugins.bootstrap import install_builtin_plugins
 from openresearch.plugins.security import (
     require_active_workspace,
     require_authenticated_principal,
+    require_project_permission,
     require_run_project_permission,
 )
 from openresearch.reports.generator import build_research_report
@@ -303,6 +304,16 @@ def create_app(
                     status_code=403,
                     content={"detail": "Local development mode accepts loopback clients only."},
                 )
+        return await call_next(request)
+
+    @app.middleware("http")
+    async def authenticate_api_requests(request: Request, call_next):
+        """Require an established principal for every API route except public health."""
+        if request.url.path.startswith("/api/"):
+            try:
+                require_authenticated_principal(request)
+            except HTTPException as exc:
+                return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
         return await call_next(request)
     try:
         app.state.keycloak_verifier = (
