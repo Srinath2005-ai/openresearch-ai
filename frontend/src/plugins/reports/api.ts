@@ -1,4 +1,4 @@
-import { authenticatedFetch } from "../../auth/keycloak";
+import { authenticatedFetch } from "../../auth/client";
 export interface ReportArtifact {
   artifact_id: string;
   run_id: string;
