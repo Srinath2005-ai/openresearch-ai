@@ -389,11 +389,17 @@ def test_conversation_stream_returns_sse_and_persists_complete_reply(tmp_path) -
         database_path=tmp_path / "stream.sqlite3",
         conversation_agent=StreamingStubConversationAgent(),
     )
+    case = request_api(
+        app,
+        "POST",
+        "/api/v1/research/cases",
+        {"question": "A scoped streaming test question."},
+    )
     conversation = request_api(
         app,
         "POST",
         "/api/v1/conversations",
-        {"title": "Streaming test"},
+        {"research_id": case.json()["research_id"], "title": "Streaming test"},
     )
     conversation_id = conversation.json()["conversation_id"]
 
