@@ -1,6 +1,5 @@
 """Tests for the explicitly configured, loopback-only local development identity."""
 
-import os
 from typing import Annotated
 
 from fastapi import Depends, FastAPI
