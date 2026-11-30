@@ -14,9 +14,9 @@ import type {
  * Feature workstreams own their component folders and should submit a small
  * integration change that adds the reviewed module to this list.
  */
-import { BUILT_IN_FRONTEND_PLUGINS } from "./builtin.tsx";
+import { BUILT_IN_FRONTEND_PLUGINS as builtInFrontendPlugins } from "./builtin.tsx";
 
-const BUILT_IN_FRONTEND_PLUGINS = BUILT_IN_FRONTEND_PLUGINS satisfies readonly FrontendPlugin[];
+const BUILT_IN_FRONTEND_PLUGINS = builtInFrontendPlugins satisfies readonly FrontendPlugin[];
 
 /**
  * Build and validate an immutable-by-contract registry from trusted code.
