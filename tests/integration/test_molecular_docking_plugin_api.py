@@ -109,7 +109,9 @@ def test_docking_plugin_requires_approval_and_registers_provenance(
                         "method": "Execute the isolated Vina container against PDBQT inputs.",
                         "execution_operation": "vina_docking",
                         "approval_required": True,
-                        "approval_reason": "External scientific computation requires explicit approval.",
+                        "approval_reason": (
+                            "External scientific computation requires explicit approval."
+                        ),
                     }
                 ],
             },
@@ -148,8 +150,12 @@ def test_docking_plugin_requires_approval_and_registers_provenance(
                 f"/api/v1/plugins/openresearch.molecular-docking/runs/{run_id}/steps/{step_id}/vina",
                 data={"request_json": json.dumps(request_payload)},
                 files={
-                    "receptor_file": ("receptor.pdbqt", b"ATOM receptor\\n", "application/octet-stream"),
-                    "ligand_file": ("ligand.pdbqt", b"ATOM ligand\\n", "application/octet-stream"),
+                    "receptor_file": (
+                        "receptor.pdbqt", b"ATOM receptor\\n", "application/octet-stream"
+                    ),
+                    "ligand_file": (
+                        "ligand.pdbqt", b"ATOM ligand\\n", "application/octet-stream"
+                    ),
                 },
             )
 
