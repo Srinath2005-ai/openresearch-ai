@@ -34,9 +34,7 @@ def test_deseq2_executes_and_writes_validated_scientific_outputs(tmp_path) -> No
                 if sample.startswith("treated") and gene_index < 15:
                     values.append(random_source.randint(baseline * 2, baseline * 3))
                 else:
-                    values.append(
-                        random_source.randint(int(baseline * 0.75), int(baseline * 1.25))
-                    )
+                    values.append(random_source.randint(int(baseline * 0.75), int(baseline * 1.25)))
             writer.writerow([f"ENSGTEST{gene_index:05d}", *values])
 
     with metadata_path.open("w", encoding="utf-8", newline="") as handle:
