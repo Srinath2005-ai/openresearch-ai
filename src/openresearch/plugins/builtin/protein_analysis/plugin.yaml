@@ -1,0 +1,41 @@
+manifest_version: 1
+id: openresearch.protein-analysis
+name: Protein Analysis
+version: 0.1.0
+api_version: 1
+description: Resolve UniProt protein records and retrieve AlphaFold prediction metadata.
+kind: research_capability
+core_compatibility: ">=0.2.0 <1.0.0"
+backend:
+  entrypoint: openresearch.plugins.builtin.protein_analysis.plugin:register
+frontend:
+  entrypoint: frontend/src/plugins/protein-analysis/index.tsx
+  navigation:
+    label: Protein
+    icon: dna
+    slot: project.overview
+capabilities:
+  - protein.uniprot.search
+  - protein.uniprot.record
+  - protein.alphafold.prediction
+  - protein.alphafold.download
+permissions:
+  - project.read
+  - project.artifact.write
+dependencies: []
+configuration:
+  schema: plugin:ProteinAnalysisPluginConfig
+resources:
+  cpu_class: light
+  memory_mb: 512
+  network: provider_required
+  max_execution_seconds: 180
+data_handling:
+  data_classes:
+    - gene_symbol
+    - protein_sequence
+    - predicted_structure_metadata
+  external_destinations:
+    - rest.uniprot.org
+    - alphafold.ebi.ac.uk
+enabled_by_default: false

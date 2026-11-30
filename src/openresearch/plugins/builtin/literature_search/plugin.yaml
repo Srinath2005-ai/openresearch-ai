@@ -1,0 +1,36 @@
+manifest_version: 1
+id: openresearch.literature-search
+name: Literature Search
+version: 0.1.0
+api_version: 1
+description: Search PubMed bibliographic metadata and retrieve PubMed abstracts.
+kind: research_capability
+core_compatibility: ">=0.2.0 <1.0.0"
+backend:
+  entrypoint: openresearch.plugins.builtin.literature_search.plugin:register
+frontend:
+  entrypoint: frontend/src/plugins/literature/index.tsx
+  navigation:
+    label: Literature
+    icon: book-open
+    slot: project.overview
+capabilities:
+  - literature.pubmed.search
+  - literature.pubmed.abstract
+permissions:
+  - project.read
+dependencies: []
+configuration:
+  schema: plugin:LiteraturePluginConfig
+resources:
+  cpu_class: light
+  memory_mb: 256
+  network: provider_required
+  max_execution_seconds: 45
+data_handling:
+  data_classes:
+    - research_query
+    - bibliographic_metadata
+  external_destinations:
+    - ncbi.nlm.nih.gov
+enabled_by_default: false

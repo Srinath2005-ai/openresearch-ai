@@ -16,7 +16,6 @@ from openresearch.agents.conversation import ResearchConversationAgent
 from openresearch.agents.research_planner import ResearchPlanner
 from openresearch.contracts.analysis import PathwayEnrichmentRequest
 from openresearch.contracts.datasets import GeoSeriesMatrixInspection
-from openresearch.contracts.docking import DockingRequest
 from openresearch.contracts.evidence import (
     EvidenceClassificationAmendmentRequest,
     EvidenceInput,
@@ -37,16 +36,12 @@ from openresearch.contracts.execution import (
     ResearchRunRecord,
     SpeechRequest,
 )
+from openresearch.contracts.identity import WorkspacePermission
 from openresearch.contracts.literature import PubMedAbstract, PubMedSearchResponse
 from openresearch.contracts.model import ModelDataPolicy
 from openresearch.contracts.research import ResearchPlan, ResearchRequest
 from openresearch.datasets.geo import GeoClient, GeoError
 from openresearch.datasets.inspect import GeoInspectionError, inspect_geo_series_matrix
-from openresearch.docking.vina import (
-    AutoDockVinaDockerExecutor,
-    DockingConfigurationError,
-    DockingExecutionError,
-)
 from openresearch.literature.pubmed import PubMedClient, PubMedError
 from openresearch.llm.gateway import HybridModelGateway, ModelRequestContext
 from openresearch.llm.openai_compatible import ModelConfigurationError, ModelGatewayError
@@ -56,7 +51,18 @@ from openresearch.omics.pathways import (
     PathwayDependencyError,
     run_enrichr,
 )
+from openresearch.plugins.bootstrap import install_builtin_plugins
+from openresearch.plugins.security import (
+    require_active_workspace,
+    require_authenticated_principal,
+    require_run_project_permission,
+)
 from openresearch.reports.generator import build_research_report
+from openresearch.security.authorization import AuthorizationError, require_workspace_permission
+from openresearch.security.keycloak import (
+    KeycloakConfigurationError,
+    KeycloakOIDCVerifier,
+)
 from openresearch.storage.artifacts import ArtifactStorageError, ArtifactWorkspace
 from openresearch.storage.evidence import (
     DuplicateSourceError,
@@ -71,6 +77,7 @@ from openresearch.storage.execution import (
     WorkflowConflictError,
     WorkflowNotFoundError,
 )
+from openresearch.storage.identity import SQLiteIdentityStore
 from openresearch.structure.protein import ProteinStructureClient, ProteinStructureError
 from openresearch.voice.openai_compatible import (
     OpenAICompatibleVoice,
@@ -270,6 +277,17 @@ def create_app(
     app.state.geo_client = configured_geo
     app.state.protein_client = configured_protein_client
     app.state.artifact_workspace = configured_workspace
+    identity_store = SQLiteIdentityStore(configured_path)
+    app.state.identity_store = identity_store
+    app.state.project_workspace_resolver = identity_store.resolve_project_workspace
+    try:
+        app.state.keycloak_verifier = (
+            KeycloakOIDCVerifier.from_env() if load_from_environment else None
+        )
+    except KeycloakConfigurationError as exc:
+        raise RuntimeError(f"Invalid Keycloak configuration: {exc}") from exc
+
+    install_builtin_plugins(app)
 
     @app.get("/health", response_model=HealthResponse)
     async def health() -> HealthResponse:
@@ -316,8 +334,8 @@ def create_app(
         status_code=201,
         response_model=ResearchRunRecord,
     )
-    def create_research_run(request: ResearchRunInput):
-        """Save a proposed plan as an auditable run with approval states."""
+    def create_research_run(request: ResearchRunInput, http_request: Request):
+        """Save a proposed plan as an auditable run inside its owning workspace."""
         cases = app.state.evidence_store.list_cases(limit=200)
         case = next(
             (item for item in cases if item.research_id == request.research_id),
@@ -325,6 +343,16 @@ def create_app(
         )
         if case is None:
             raise HTTPException(status_code=404, detail="Research case does not exist")
+        workspace_id = app.state.project_workspace_resolver(request.research_id)
+        principal = require_authenticated_principal(http_request)
+        if workspace_id is None:
+            raise HTTPException(status_code=404, detail="Research project is not available.")
+        try:
+            require_workspace_permission(
+                principal, workspace_id, WorkspacePermission.CREATE_RESEARCH_RUN
+            )
+        except AuthorizationError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         if case.question != request.request.question:
             raise HTTPException(
                 status_code=409,
@@ -337,13 +365,21 @@ def create_app(
 
     @app.get("/api/v1/research/runs")
     def list_research_runs(
+        http_request: Request,
         research_id: UUID | None = None,
         limit: int = Query(default=100, ge=1, le=200),
     ):
-        return app.state.execution_store.list_runs(research_id=research_id, limit=limit)
+        workspace_id = require_active_workspace(http_request)
+        runs = app.state.execution_store.list_runs(research_id=research_id, limit=limit)
+        return [
+            run
+            for run in runs
+            if app.state.project_workspace_resolver(run.research_id) == workspace_id
+        ]
 
     @app.get("/api/v1/research/runs/{run_id}")
-    def get_research_run(run_id: UUID):
+    def get_research_run(run_id: UUID, http_request: Request):
+        require_run_project_permission(http_request, run_id, WorkspacePermission.READ_PROJECT)
         try:
             return app.state.execution_store.get_run(run_id)
         except WorkflowNotFoundError as exc:
@@ -354,7 +390,9 @@ def create_app(
         run_id: UUID,
         step_id: UUID,
         request: ApprovalRequest,
+        http_request: Request,
     ):
+        require_run_project_permission(http_request, run_id, WorkspacePermission.DECIDE_APPROVAL)
         try:
             return app.state.execution_store.decide_approval(run_id, step_id, request)
         except WorkflowNotFoundError as exc:
@@ -363,14 +401,16 @@ def create_app(
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @app.get("/api/v1/research/runs/{run_id}/events")
-    def list_run_events(run_id: UUID):
+    def list_run_events(run_id: UUID, http_request: Request):
+        require_run_project_permission(http_request, run_id, WorkspacePermission.READ_PROJECT)
         try:
             return app.state.execution_store.list_events(run_id)
         except WorkflowNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     @app.get("/api/v1/research/runs/{run_id}/artifacts")
-    def list_run_artifacts(run_id: UUID):
+    def list_run_artifacts(run_id: UUID, http_request: Request):
+        require_run_project_permission(http_request, run_id, WorkspacePermission.READ_ARTIFACT)
         try:
             return app.state.execution_store.list_artifacts(run_id)
         except WorkflowNotFoundError as exc:
@@ -630,8 +670,13 @@ def create_app(
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     @app.post("/api/v1/research/runs/{run_id}/steps/{step_id}/datasets/geo/{accession}/download")
-    async def download_geo_series_matrix(run_id: UUID, step_id: UUID, accession: str):
-        """Download the compressed GEO Series Matrix into a private run workspace."""
+    async def download_geo_series_matrix(
+        run_id: UUID, step_id: UUID, accession: str, http_request: Request
+    ):
+        """Download the compressed GEO Series Matrix into an authorized run workspace."""
+        require_run_project_permission(
+            http_request, run_id, WorkspacePermission.EXECUTE_RESEARCH_RUN
+        )
         try:
             app.state.execution_store.start_step(
                 run_id,
@@ -691,9 +736,13 @@ def create_app(
         run_id: UUID,
         step_id: UUID,
         accession: str,
+        http_request: Request,
         format: str = Query(default="cif", pattern="^(cif|pdb)$"),
     ):
         """Download an AlphaFold prediction and store checksum/provenance."""
+        require_run_project_permission(
+            http_request, run_id, WorkspacePermission.EXECUTE_RESEARCH_RUN
+        )
         try:
             app.state.execution_store.start_step(
                 run_id,
@@ -755,6 +804,7 @@ def create_app(
     async def execute_differential_expression(
         run_id: UUID,
         step_id: UUID,
+        http_request: Request,
         counts_file: Annotated[UploadFile, File()],
         metadata_file: Annotated[UploadFile, File()],
         condition_column: Annotated[str, Form()],
@@ -764,6 +814,9 @@ def create_app(
         n_cpus: Annotated[int, Form()] = 2,
     ):
         """Run PyDESeq2 from user-supplied raw integer counts and sample metadata."""
+        require_run_project_permission(
+            http_request, run_id, WorkspacePermission.EXECUTE_RESEARCH_RUN
+        )
         try:
             app.state.execution_store.start_step(
                 run_id,
@@ -897,6 +950,7 @@ def create_app(
         run_id: UUID,
         step_id: UUID,
         request: PathwayEnrichmentRequest,
+        http_request: Request,
     ):
         """Run Enrichr only after explicit approval to transmit the gene list externally."""
         if not request.external_service_approved:
@@ -904,6 +958,9 @@ def create_app(
                 status_code=403,
                 detail="Explicit approval is required before sending gene identifiers to Enrichr.",
             )
+        require_run_project_permission(
+            http_request, run_id, WorkspacePermission.EXECUTE_RESEARCH_RUN
+        )
         try:
             app.state.execution_store.start_step(
                 run_id,
@@ -986,145 +1043,14 @@ def create_app(
             app.state.execution_store.fail_step(run_id, step_id, str(exc))
             raise HTTPException(status_code=502, detail="Pathway enrichment failed") from exc
 
-    @app.post("/api/v1/research/runs/{run_id}/steps/{step_id}/docking/vina")
-    async def execute_vina_docking(
-        run_id: UUID,
-        step_id: UUID,
-        request_json: Annotated[str, Form()],
-        receptor_file: Annotated[UploadFile, File()],
-        ligand_file: Annotated[UploadFile, File()],
-    ):
-        """Execute Vina in an isolated pinned Docker image after step approval."""
-        try:
-            docking_request = DockingRequest.model_validate_json(request_json)
-        except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
-        if Path(receptor_file.filename or "").suffix.lower() != ".pdbqt":
-            raise HTTPException(status_code=422, detail="Receptor file must use .pdbqt format")
-        if Path(ligand_file.filename or "").suffix.lower() != ".pdbqt":
-            raise HTTPException(status_code=422, detail="Ligand file must use .pdbqt format")
-        if receptor_file.filename == ligand_file.filename:
-            raise HTTPException(
-                status_code=422,
-                detail="Receptor and ligand must be different files",
-            )
-        try:
-            executor = AutoDockVinaDockerExecutor()
-        except DockingConfigurationError as exc:
-            raise HTTPException(status_code=503, detail=str(exc)) from exc
-        try:
-            app.state.execution_store.start_step(
-                run_id,
-                step_id,
-                expected_operation="vina_docking",
-            )
-        except WorkflowNotFoundError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        except WorkflowConflictError as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
-        try:
-            receptor_bytes = await receptor_file.read(100 * 1024 * 1024 + 1)
-            ligand_bytes = await ligand_file.read(100 * 1024 * 1024 + 1)
-            input_dir = app.state.artifact_workspace.step_inputs_directory(run_id, step_id)
-            receptor_path, _, _ = app.state.artifact_workspace.save_upload(
-                run_id,
-                receptor_file.filename or docking_request.receptor_filename,
-                receptor_bytes,
-                max_bytes=100 * 1024 * 1024,
-                preferred_name=docking_request.receptor_filename,
-                step_id=step_id,
-            )
-            ligand_path, _, _ = app.state.artifact_workspace.save_upload(
-                run_id,
-                ligand_file.filename or docking_request.ligand_filename,
-                ligand_bytes,
-                max_bytes=100 * 1024 * 1024,
-                preferred_name=docking_request.ligand_filename,
-                step_id=step_id,
-            )
-            receptor_artifact = app.state.artifact_workspace.register_file(
-                app.state.execution_store,
-                run_id=run_id,
-                step_id=step_id,
-                kind="protein_structure",
-                path=receptor_path,
-                provenance={"role": "receptor", "format": "PDBQT"},
-            )
-            ligand_artifact = app.state.artifact_workspace.register_file(
-                app.state.execution_store,
-                run_id=run_id,
-                step_id=step_id,
-                kind="other",
-                path=ligand_path,
-                provenance={"role": "ligand", "format": "PDBQT"},
-            )
-            output_dir = app.state.artifact_workspace.step_outputs_directory(run_id, step_id)
-            result = await run_in_threadpool(
-                executor.run,
-                docking_request,
-                input_dir=input_dir,
-                output_dir=output_dir,
-            )
-            pose_artifact = app.state.artifact_workspace.register_file(
-                app.state.execution_store,
-                run_id=run_id,
-                step_id=step_id,
-                kind="docking_result",
-                path=output_dir / result.output_filename,
-                provenance={
-                    "method": result.method,
-                    "container_image": result.container_image,
-                    "receptor_sha256": receptor_artifact.sha256,
-                    "ligand_sha256": ligand_artifact.sha256,
-                    "justification": docking_request.justification,
-                    "score_interpretation": result.scientific_caveat,
-                },
-            )
-            log_artifact = None
-            log_path = output_dir / result.log_filename
-            if log_path.is_file():
-                log_artifact = app.state.artifact_workspace.register_file(
-                    app.state.execution_store,
-                    run_id=run_id,
-                    step_id=step_id,
-                    kind="other",
-                    path=log_path,
-                    provenance={"method": result.method, "log": True},
-                )
-            app.state.execution_store.complete_step(
-                run_id,
-                step_id,
-                {
-                    "best_vina_score_kcal_mol": result.best_affinity_kcal_mol,
-                    "pose_artifact_id": str(pose_artifact.artifact_id),
-                    "log_artifact_id": str(log_artifact.artifact_id) if log_artifact else None,
-                    "elapsed_seconds": result.elapsed_seconds,
-                    "container_image": result.container_image,
-                    "scientific_caveat": result.scientific_caveat,
-                },
-            )
-            return {
-                "result": result,
-                "receptor_artifact": receptor_artifact,
-                "ligand_artifact": ligand_artifact,
-                "pose_artifact": pose_artifact,
-                "log_artifact": log_artifact,
-            }
-        except ValueError as exc:
-            app.state.execution_store.fail_step(run_id, step_id, str(exc))
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
-        except DockingExecutionError as exc:
-            app.state.execution_store.fail_step(run_id, step_id, str(exc))
-            raise HTTPException(status_code=500, detail=str(exc)) from exc
-        except Exception as exc:
-            app.state.execution_store.fail_step(run_id, step_id, str(exc))
-            raise HTTPException(status_code=500, detail="Docking execution failed") from exc
-
     @app.post(
         "/api/v1/research/runs/{run_id}/artifacts/{artifact_id}/inspect-geo-series-matrix",
     )
-    async def inspect_geo_artifact(run_id: UUID, artifact_id: UUID) -> GeoSeriesMatrixInspection:
+    async def inspect_geo_artifact(
+        run_id: UUID, artifact_id: UUID, http_request: Request
+    ) -> GeoSeriesMatrixInspection:
         """Inspect a downloaded GEO Series Matrix and preserve a JSON report artifact."""
+        require_run_project_permission(http_request, run_id, WorkspacePermission.READ_ARTIFACT)
         try:
             run = app.state.execution_store.get_run(run_id)
             artifact = app.state.execution_store.get_artifact(run_id, artifact_id)
@@ -1201,8 +1127,9 @@ def create_app(
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.post("/api/v1/research/runs/{run_id}/report")
-    def generate_run_report(run_id: UUID):
+    def generate_run_report(run_id: UUID, http_request: Request):
         """Generate a traceable Markdown report from stored run, evidence, events, and artifacts."""
+        require_run_project_permission(http_request, run_id, WorkspacePermission.EDIT_PROJECT)
         try:
             run = app.state.execution_store.get_run(run_id)
         except WorkflowNotFoundError as exc:
@@ -1256,8 +1183,9 @@ def create_app(
         }
 
     @app.get("/api/v1/research/runs/{run_id}/artifacts/{artifact_id}/download")
-    def download_run_artifact(run_id: UUID, artifact_id: UUID):
+    def download_run_artifact(run_id: UUID, artifact_id: UUID, http_request: Request):
         """Download an artifact only after checking its run ownership and workspace path."""
+        require_run_project_permission(http_request, run_id, WorkspacePermission.READ_ARTIFACT)
         try:
             artifact = app.state.execution_store.get_artifact(run_id, artifact_id)
             path = app.state.artifact_workspace.resolve_artifact(artifact.relative_path)
@@ -1276,9 +1204,23 @@ def create_app(
         response_model=ResearchCaseRecord,
         status_code=201,
     )
-    def create_research_case(request: ResearchCaseInput) -> ResearchCaseRecord:
-        """Persist a research case with a trusted server-configured model policy."""
-        case = app.state.evidence_store.create_case(request)
+    def create_research_case(
+        payload: ResearchCaseInput,
+        http_request: Request,
+    ) -> ResearchCaseRecord:
+        """Create a research case inside the caller's authenticated active workspace."""
+        principal = require_authenticated_principal(http_request)
+        workspace_id = require_active_workspace(http_request)
+        try:
+            require_workspace_permission(
+                principal, workspace_id, WorkspacePermission.CREATE_PROJECT
+            )
+        except AuthorizationError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        case = app.state.evidence_store.create_case(payload)
+        app.state.identity_store.assign_project_workspace(
+            case.research_id, workspace_id, principal.user_id
+        )
         gateway: HybridModelGateway | None = app.state.model_gateway
         if gateway is None:
             return case
@@ -1299,10 +1241,16 @@ def create_app(
         response_model=list[ResearchCaseRecord],
     )
     def list_research_cases(
+        http_request: Request,
         limit: int = Query(default=100, ge=1, le=200),
     ) -> list[ResearchCaseRecord]:
-        """List saved research cases."""
-        return app.state.evidence_store.list_cases(limit=limit)
+        """List only research cases mapped to the caller's active workspace."""
+        workspace_id = require_active_workspace(http_request)
+        return [
+            item
+            for item in app.state.evidence_store.list_cases(limit=limit)
+            if app.state.project_workspace_resolver(item.research_id) == workspace_id
+        ]
 
     @app.post(
         "/api/v1/research/sources",

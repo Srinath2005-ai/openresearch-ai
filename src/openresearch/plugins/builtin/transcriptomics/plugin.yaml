@@ -1,0 +1,44 @@
+manifest_version: 1
+id: openresearch.transcriptomics
+name: Transcriptomics
+version: 0.1.0
+api_version: 1
+description: Discover GEO Series and run existing approval-gated transcriptomic analyses.
+kind: research_capability
+core_compatibility: ">=0.2.0 <1.0.0"
+backend:
+  entrypoint: openresearch.plugins.builtin.transcriptomics.plugin:register
+frontend:
+  entrypoint: frontend/src/plugins/transcriptomics/index.tsx
+  navigation:
+    label: Transcriptomics
+    icon: chart-line
+    slot: project.overview
+capabilities:
+  - transcriptomics.geo.search
+  - transcriptomics.geo.download
+  - transcriptomics.differential_expression
+  - transcriptomics.pathway_enrichment
+permissions:
+  - project.read
+  - project.artifact.write
+  - research_run.approve
+  - external_service.transmit
+dependencies: []
+configuration:
+  schema: plugin:TranscriptomicsPluginConfig
+resources:
+  cpu_class: heavy
+  memory_mb: 4096
+  network: provider_required
+  max_execution_seconds: 3600
+data_handling:
+  data_classes:
+    - research_query
+    - public_dataset_metadata
+    - expression_matrix
+    - gene_identifiers
+  external_destinations:
+    - ncbi.nlm.nih.gov
+    - maayanlab.cloud
+enabled_by_default: false

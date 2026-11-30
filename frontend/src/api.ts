@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "./auth/keycloak";
 import type {
   Conversation,
   ConversationMessage,
@@ -5,6 +6,7 @@ import type {
   ResearchCase,
   ResearchCaseCreate,
 } from "./types";
+import type { PluginRuntimeSnapshot } from "./plugins/types.ts";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 
@@ -39,7 +41,7 @@ async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> 
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(apiUrl(path), {
+  const response = await authenticatedFetch(apiUrl(path), {
     ...init,
     headers,
     credentials: "same-origin",
@@ -50,6 +52,10 @@ async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> 
   }
 
   return (await response.json()) as T;
+}
+
+export function getPluginStatus(signal?: AbortSignal): Promise<PluginRuntimeSnapshot> {
+  return requestJson<PluginRuntimeSnapshot>("/api/v1/plugins", { signal });
 }
 
 export function getHealth(): Promise<HealthResponse> {
@@ -107,7 +113,7 @@ export async function streamConversationMessage(
   onToken: (token: string) => void,
   signal: AbortSignal,
 ): Promise<void> {
-  const response = await fetch(
+  const response = await authenticatedFetch(
     apiUrl(`/api/v1/conversations/${conversationId}/messages/stream`),
     {
       method: "POST",

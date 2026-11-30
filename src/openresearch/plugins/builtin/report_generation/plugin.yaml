@@ -1,0 +1,40 @@
+manifest_version: 1
+id: openresearch.report-generation
+name: Report Generation
+version: 0.1.0
+api_version: 1
+description: Generate reproducible Markdown reports from persisted runs, evidence, events and artifacts.
+kind: research_capability
+core_compatibility: ">=0.2.0 <1.0.0"
+backend:
+  entrypoint: openresearch.plugins.builtin.report_generation.plugin:register
+frontend:
+  entrypoint: frontend/src/plugins/reports/index.tsx
+  navigation:
+    label: Reports
+    icon: file-text
+    slot: project.overview
+capabilities:
+  - report.generate
+  - report.artifacts.read
+permissions:
+  - project.read
+  - project.evidence.read
+  - project.artifact.read
+  - project.artifact.write
+dependencies: []
+configuration:
+  schema: plugin:ReportGenerationPluginConfig
+resources:
+  cpu_class: light
+  memory_mb: 512
+  network: none
+  max_execution_seconds: 120
+data_handling:
+  data_classes:
+    - research_question
+    - curated_evidence
+    - execution_provenance
+    - artifact_metadata
+  external_destinations: []
+enabled_by_default: false

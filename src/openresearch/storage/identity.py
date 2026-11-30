@@ -116,6 +116,13 @@ class SQLiteIdentityStore:
                     ON workspace_memberships(user_id, status);
                 CREATE INDEX IF NOT EXISTS idx_workspace_memberships_workspace
                     ON workspace_memberships(workspace_id, status);
+
+                CREATE TABLE IF NOT EXISTS research_project_workspaces (
+                    research_id TEXT PRIMARY KEY,
+                    workspace_id TEXT NOT NULL REFERENCES workspaces(workspace_id),
+                    created_by TEXT NOT NULL REFERENCES identity_users(user_id),
+                    created_at TEXT NOT NULL
+                );
                 """
             )
 
@@ -360,3 +367,48 @@ class SQLiteIdentityStore:
             for row in rows
         ]
         return AuthenticatedPrincipal(user_id=user_id, memberships=memberships)
+
+    def assign_project_workspace(
+        self,
+        research_id: UUID,
+        workspace_id: UUID,
+        user_id: UUID,
+    ) -> None:
+        """Bind a newly created research case to one authorized workspace, once."""
+        now = _utc_now().isoformat()
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            membership = connection.execute(
+                """
+                SELECT 1 FROM workspace_memberships
+                WHERE workspace_id = ? AND user_id = ? AND status = 'active'
+                """,
+                (str(workspace_id), str(user_id)),
+            ).fetchone()
+            if membership is None:
+                raise IdentityConflictError("An active workspace membership is required.")
+            existing = connection.execute(
+                "SELECT workspace_id FROM research_project_workspaces WHERE research_id = ?",
+                (str(research_id),),
+            ).fetchone()
+            if existing is not None:
+                if existing["workspace_id"] != str(workspace_id):
+                    raise IdentityConflictError("Research project ownership cannot be reassigned.")
+                return
+            connection.execute(
+                """
+                INSERT INTO research_project_workspaces (
+                    research_id, workspace_id, created_by, created_at
+                ) VALUES (?, ?, ?, ?)
+                """,
+                (str(research_id), str(workspace_id), str(user_id), now),
+            )
+
+    def resolve_project_workspace(self, research_id: UUID) -> UUID | None:
+        """Resolve only explicitly mapped research projects; legacy unmapped projects deny."""
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT workspace_id FROM research_project_workspaces WHERE research_id = ?",
+                (str(research_id),),
+            ).fetchone()
+        return UUID(row["workspace_id"]) if row is not None else None
