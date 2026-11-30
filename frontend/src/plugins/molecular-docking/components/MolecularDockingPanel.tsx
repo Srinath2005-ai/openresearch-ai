@@ -1,3 +1,4 @@
+import { downloadAuthenticatedFile } from "../../../auth/keycloak";
 import {
   useCallback,
   useEffect,
@@ -188,6 +189,7 @@ function ArtifactCard({
   runId: string;
   artifact: RunArtifactRecord;
 }) {
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const downloadUrl = "/api/v1/research/runs/" + encodeURIComponent(runId) +
     "/artifacts/" + encodeURIComponent(artifact.artifact_id) + "/download";
 
@@ -195,7 +197,22 @@ function ArtifactCard({
     <article className="mdock-artifact">
       <div className="mdock-artifact-main">
         <span className="mdock-artifact-kind">{prettyStatus(artifact.kind)}</span>
-        <a href={downloadUrl} className="mdock-artifact-link">{artifact.name}</a>
+        <button
+          type="button"
+          className="mdock-artifact-link"
+          onClick={() => {
+            void downloadAuthenticatedFile(downloadUrl, artifact.name)
+              .then(() => setDownloadError(null))
+              .catch((reason: unknown) => {
+                setDownloadError(
+                  reason instanceof Error ? reason.message : "Artifact download failed.",
+                );
+              });
+          }}
+        >
+          {artifact.name}
+        </button>
+        {downloadError && <span className="mdock-inline-error" role="alert">{downloadError}</span>}
         <span className="mdock-muted">{formatBytes(artifact.size_bytes)}</span>
       </div>
       <details className="mdock-provenance">
