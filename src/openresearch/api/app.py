@@ -1431,8 +1431,15 @@ def create_app(
     def amend_evidence_classification(
         evidence_id: UUID,
         request: EvidenceClassificationAmendmentRequest,
+        http_request: Request,
     ) -> EvidenceRecord:
-        """Correct classification on an unreviewed claim with an audit record."""
+        """Correct classification only for evidence in an authorized project."""
+        existing = app.state.evidence_store.get_evidence(evidence_id)
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Evidence record does not exist.")
+        require_project_permission(
+            http_request, existing.research_id, WorkspacePermission.EDIT_PROJECT
+        )
         try:
             return app.state.evidence_store.amend_evidence_classification(
                 evidence_id,
@@ -1448,13 +1455,16 @@ def create_app(
     @app.get(
         "/api/v1/research/evidence/{evidence_id}/classification-amendments",
     )
-    def list_evidence_classification_amendments(evidence_id: UUID):
-        """Return the append-only history of claim-classification corrections."""
-        if app.state.evidence_store.get_evidence(evidence_id) is None:
-            raise HTTPException(
-                status_code=404,
-                detail=f"Evidence {evidence_id} does not exist",
-            )
+    def list_evidence_classification_amendments(
+        evidence_id: UUID, http_request: Request
+    ):
+        """Return amendment history only to members of the owning project."""
+        existing = app.state.evidence_store.get_evidence(evidence_id)
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Evidence record does not exist.")
+        require_project_permission(
+            http_request, existing.research_id, WorkspacePermission.READ_PROJECT
+        )
         return app.state.evidence_store.list_classification_amendments(evidence_id)
 
     @app.post(
@@ -1464,8 +1474,15 @@ def create_app(
     def review_evidence(
         evidence_id: UUID,
         request: EvidenceReviewRequest,
+        http_request: Request,
     ) -> EvidenceRecord:
-        """Record a review decision and append it to the review history."""
+        """Record a review decision only inside the owning project."""
+        existing = app.state.evidence_store.get_evidence(evidence_id)
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Evidence record does not exist.")
+        require_project_permission(
+            http_request, existing.research_id, WorkspacePermission.EDIT_PROJECT
+        )
         try:
             return app.state.evidence_store.review_evidence(evidence_id, request)
         except EvidenceNotFoundError as exc:
@@ -1475,13 +1492,16 @@ def create_app(
         "/api/v1/research/evidence/{evidence_id}/reviews",
         response_model=list[EvidenceReviewEvent],
     )
-    def list_evidence_reviews(evidence_id: UUID) -> list[EvidenceReviewEvent]:
-        """Return the append-only review event history for one evidence record."""
-        if app.state.evidence_store.get_evidence(evidence_id) is None:
-            raise HTTPException(
-                status_code=404,
-                detail=f"Evidence {evidence_id} does not exist",
-            )
+    def list_evidence_reviews(
+        evidence_id: UUID, http_request: Request
+    ) -> list[EvidenceReviewEvent]:
+        """Return review history only to members of the owning project."""
+        existing = app.state.evidence_store.get_evidence(evidence_id)
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Evidence record does not exist.")
+        require_project_permission(
+            http_request, existing.research_id, WorkspacePermission.READ_PROJECT
+        )
         return app.state.evidence_store.list_review_events(evidence_id)
 
     return app
