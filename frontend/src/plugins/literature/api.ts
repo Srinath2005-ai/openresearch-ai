@@ -1,4 +1,4 @@
-import { authenticatedFetch } from "../../auth/keycloak";
+import { authenticatedFetch } from "../../auth/client";
 export interface PubMedArticle {
   pmid: string;
   title: string;
