@@ -1,6 +1,7 @@
 """Fail-closed plugin authentication and run-to-workspace authorization tests."""
 
 from types import SimpleNamespace
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, FastAPI
@@ -62,7 +63,7 @@ def create_app(*, authenticated: bool, workspace_resolver=None) -> FastAPI:
 
     @app.get("/runs/{run_id}")
     def run_scope(
-        scope: AuthorizedRunScope = Depends(require_run_execution_permission),
+        scope: Annotated[AuthorizedRunScope, Depends(require_run_execution_permission)],
     ):
         return {"workspace_id": str(scope.workspace_id)}
 
