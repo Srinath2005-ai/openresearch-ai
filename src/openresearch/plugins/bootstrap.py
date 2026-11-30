@@ -5,7 +5,7 @@ from fastapi import Depends, FastAPI
 
 from openresearch.plugins.api import create_plugin_status_router
 from openresearch.plugins.registry import PluginRegistry
-from openresearch.plugins.security import require_authenticated_project_scope
+from openresearch.plugins.security import require_authenticated_principal
 
 # Explicit imports are the complete executable backend allowlist. Manifest values
 # never cause imports or code execution.
@@ -29,7 +29,7 @@ def install_builtin_plugins(app: FastAPI) -> PluginRegistry:
     """Discover, validate and stage approved built-ins; mount behind fail-closed auth."""
     registry = PluginRegistry(
         core_version=app.version,
-        route_dependencies=(Depends(require_authenticated_project_scope),),
+        route_dependencies=(Depends(require_authenticated_principal),),
     )
     builtin_directory = Path(__file__).resolve().parent / "builtin"
     registry.discover_directory(builtin_directory)
