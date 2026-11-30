@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "../../auth/keycloak.ts";
 const RUNS_PATH = "/api/v1/research/runs";
 
 export class DockingApiError extends Error {
@@ -41,7 +42,7 @@ async function responsePayload(response) {
 }
 
 async function requestJson(path, init = {}, options = {}) {
-  const fetchImpl = options.fetchImpl || globalThis.fetch;
+  const fetchImpl = options.fetchImpl || authenticatedFetch;
   if (typeof fetchImpl !== "function") {
     throw new Error("Fetch is not available in this browser.");
   }
