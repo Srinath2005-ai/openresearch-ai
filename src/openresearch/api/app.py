@@ -620,6 +620,7 @@ def create_app(
 
     @app.post("/api/v1/voice/transcriptions")
     async def transcribe_voice(request: Request):
+        require_active_workspace(request)
         if app.state.voice_service is None:
             raise HTTPException(
                 status_code=503,
@@ -644,7 +645,8 @@ def create_app(
             raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     @app.post("/api/v1/voice/speech")
-    async def synthesize_voice(request: SpeechRequest):
+    async def synthesize_voice(request: SpeechRequest, http_request: Request):
+        require_active_workspace(http_request)
         if app.state.voice_service is None:
             raise HTTPException(status_code=503, detail="Voice output is not configured")
         try:
