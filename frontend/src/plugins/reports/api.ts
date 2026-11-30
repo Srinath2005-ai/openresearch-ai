@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "../../auth/keycloak";
 export interface ReportArtifact {
   artifact_id: string;
   run_id: string;
@@ -26,7 +27,7 @@ export class PluginApiError extends Error {
 }
 
 async function requestJson<T>(path: string): Promise<T> {
-  let response = await fetch(path, {
+  let response = await authenticatedFetch(path, {
     method: path.includes("/generate") ? "POST" : "GET",
     credentials: "same-origin",
   });
