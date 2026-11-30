@@ -455,23 +455,43 @@ def create_app(
         "/api/v1/conversations",
         status_code=201,
     )
-    def create_conversation(request: ConversationCreate):
-        if request.research_id is not None:
-            cases = app.state.evidence_store.list_cases(limit=200)
-            if not any(item.research_id == request.research_id for item in cases):
-                raise HTTPException(status_code=404, detail="Research case does not exist")
+    def create_conversation(request: ConversationCreate, http_request: Request):
+        if request.research_id is None:
+            raise HTTPException(
+                status_code=422,
+                detail="Conversations must be attached to an explicit research project.",
+            )
+        require_project_permission(
+            http_request, request.research_id, WorkspacePermission.EDIT_PROJECT
+        )
         return app.state.execution_store.create_conversation(request)
 
     @app.get("/api/v1/conversations")
-    def list_conversations(limit: int = Query(default=100, ge=1, le=200)):
-        return app.state.execution_store.list_conversations(limit=limit)
+    def list_conversations(
+        http_request: Request,
+        limit: int = Query(default=100, ge=1, le=200),
+    ):
+        workspace_id = require_active_workspace(http_request)
+        return [
+            item
+            for item in app.state.execution_store.list_conversations(limit=limit)
+            if item.research_id is not None
+            and app.state.project_workspace_resolver(item.research_id) == workspace_id
+        ]
 
     @app.get("/api/v1/conversations/{conversation_id}/messages")
     def list_conversation_messages(
         conversation_id: UUID,
+        http_request: Request,
         limit: int = Query(default=100, ge=1, le=200),
     ):
         try:
+            conversation = app.state.execution_store.get_conversation(conversation_id)
+            if conversation.research_id is None:
+                raise HTTPException(status_code=404, detail="Conversation project is unavailable.")
+            require_project_permission(
+                http_request, conversation.research_id, WorkspacePermission.READ_PROJECT
+            )
             return app.state.execution_store.list_messages(conversation_id, limit=limit)
         except WorkflowNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -480,6 +500,7 @@ def create_app(
     async def send_conversation_message(
         conversation_id: UUID,
         request: ConversationMessageInput,
+        http_request: Request,
     ):
         if app.state.conversation_agent is None:
             raise HTTPException(
@@ -488,6 +509,11 @@ def create_app(
             )
         try:
             conversation = app.state.execution_store.get_conversation(conversation_id)
+            if conversation.research_id is None:
+                raise HTTPException(status_code=404, detail="Conversation project is unavailable.")
+            require_project_permission(
+                http_request, conversation.research_id, WorkspacePermission.EDIT_PROJECT
+            )
             app.state.execution_store.add_message(
                 conversation_id,
                 "user",
@@ -524,6 +550,7 @@ def create_app(
     async def stream_conversation_message(
         conversation_id: UUID,
         request: ConversationMessageInput,
+        http_request: Request,
     ):
         """Stream assistant deltas as Server-Sent Events and persist only complete replies."""
         if app.state.conversation_agent is None:
@@ -535,6 +562,11 @@ def create_app(
             )
         try:
             conversation = app.state.execution_store.get_conversation(conversation_id)
+            if conversation.research_id is None:
+                raise HTTPException(status_code=404, detail="Conversation project is unavailable.")
+            require_project_permission(
+                http_request, conversation.research_id, WorkspacePermission.EDIT_PROJECT
+            )
             app.state.execution_store.add_message(
                 conversation_id,
                 "user",
