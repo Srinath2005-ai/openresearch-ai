@@ -46,7 +46,7 @@ async def get_uniprot_record(
 )
 async def get_alphafold_prediction(
     accession: str,
-    client: ProteinStructureClient = Depends(get_protein_client),
+    client: Annotated[ProteinStructureClient, Depends(get_protein_client)],
 ) -> StructurePrediction:
     """Retrieve predicted-model metadata; this is not experimental validation."""
     try:
