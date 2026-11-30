@@ -5,6 +5,7 @@ import asyncio
 import httpx
 
 from openresearch.api.app import create_app
+from tests.helpers import attach_test_identity
 
 
 def request_api(
@@ -16,6 +17,8 @@ def request_api(
     content: bytes | None = None,
     headers: dict | None = None,
 ):
+    attach_test_identity(app)
+
     async def request():
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app),
