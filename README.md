@@ -65,7 +65,7 @@ The current chat agent does not autonomously call scientific tools. The research
 - Docking requires prepared PDBQT files and a pinned Docker image. It is optional and must be scientifically justified.
 - The conversational agent is grounded in persisted case state but does not itself launch operations from free-form chat.
 - Voice is provider-configured and turn-based. It is not real-time streaming voice.
-- The current app is a single-user local-development prototype with no production authentication, tenant isolation, user management, or public deployment hardening.
+- Keycloak OIDC bearer authentication is integrated for plugin routes and the research run/artifact API surface on the integration branch. New research cases are bound to the authenticated user's active workspace. Legacy evidence/source and conversation APIs still require object-level authorization migration; do not treat the application as production multi-user ready.
 - No OSMR benchmark conclusion has been established by the existence of these software workflows. Scientific validity still requires actual runs, reviewed inputs, and independent interpretation.
 
 ## Development setup
@@ -87,7 +87,45 @@ For a cloud provider, configure `OPENRESEARCH_CLOUD_LLM_BASE_URL`, `OPENRESEARCH
 
 The older `OPENRESEARCH_LLM_BASE_URL` and `OPENRESEARCH_LLM_MODEL` variables remain supported for compatibility; the explicit local/cloud variables are preferred.
 
-### Enable microphone input and spoken replies
+#
+## Keycloak authentication (integration branch)
+
+The React application uses the Keycloak JavaScript adapter with Authorization Code Flow and PKCE S256. FastAPI validates signed RS256 access tokens against the realm JWKS and checks the exact issuer, API audience, expiry, issued-at time, subject, and (when configured) authorized-party claim. A validated Keycloak subject is provisioned into the local identity store and receives a personal workspace. The API never accepts a user ID or role from request JSON or arbitrary identity headers.
+
+### Keycloak client configuration
+
+1. Create or select a realm (for example, `openresearch`).
+2. Create a public client named `openresearch-web`.
+3. Enable Standard Flow; disable Direct Access Grants and implicit flow.
+4. Set PKCE to **S256**.
+5. Add the exact frontend redirect URI (development: `http://127.0.0.1:5173/*`) and Web Origin (`http://127.0.0.1:5173`).
+6. Configure an audience mapper on the frontend client's access-token scope so the access token contains `openresearch-api` in its `aud` claim. Do not rely on the default `account` audience.
+7. Ensure the realm issuer URL used by the API exactly matches the token's `iss` claim.
+
+Backend configuration (copy the values from your realm; do not commit credentials):
+
+    OPENRESEARCH_OIDC_ISSUER=http://localhost:8080/realms/openresearch
+    OPENRESEARCH_OIDC_AUDIENCE=openresearch-api
+    OPENRESEARCH_OIDC_CLIENT_ID=openresearch-web
+
+Frontend configuration:
+
+    cd frontend
+    cp .env.example .env.local
+
+Set `VITE_KEYCLOAK_URL`, `VITE_KEYCLOAK_REALM`, and `VITE_KEYCLOAK_CLIENT_ID` in `frontend/.env.local`. These are public SPA settings, not secrets. Never add a client secret to the browser application.
+
+Restart both API and Vite after changing environment variables. The browser redirects to Keycloak before rendering the research UI. API clients refresh tokens and attach the bearer token automatically.
+
+### Current authorization boundary
+
+- Plugin routes require a valid Keycloak bearer token and an active workspace membership. If the user has exactly one active workspace, it is selected automatically; otherwise send `X-Workspace-ID`.
+- New research cases are assigned to the selected workspace. Existing cases without an explicit ownership mapping are not exposed through the workspace-filtered case list.
+- Run reads, approvals, execution, report generation and artifact access use run-to-project-to-workspace authorization.
+- Legacy source/evidence and conversation APIs have not all been migrated to object-level workspace authorization. This branch is therefore an integration step, not production multi-user readiness.
+- Configure Keycloak and verify cross-workspace denial before exposing the service beyond localhost.
+
+## Enable microphone input and spoken replies
 
 Set a speech provider that implements OpenAI-compatible `/audio/transcriptions` and `/audio/speech` endpoints. For example, with the OpenAI API:
 
