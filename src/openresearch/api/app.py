@@ -280,6 +280,13 @@ def create_app(
     identity_store = SQLiteIdentityStore(configured_path)
     app.state.identity_store = identity_store
     app.state.project_workspace_resolver = identity_store.resolve_project_workspace
+    app.state.dev_identity_enabled = (
+        load_from_environment
+        and os.getenv("OPENRESEARCH_DEV_IDENTITY_ENABLED", "").strip().lower() == "true"
+    )
+    app.state.dev_identity_name = os.getenv(
+        "OPENRESEARCH_DEV_IDENTITY_NAME", "Local development"
+    ).strip() or "Local development"
     try:
         app.state.keycloak_verifier = (
             KeycloakOIDCVerifier.from_env() if load_from_environment else None
