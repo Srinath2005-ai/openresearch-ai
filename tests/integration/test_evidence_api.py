@@ -29,7 +29,6 @@ def attach_test_identity(app) -> None:
     app.state._test_identity_middleware = True
 
 
-
 def request_api(app, method: str, path: str, payload: dict | None = None):
     """Make an in-process ASGI request without Starlette's deprecated TestClient."""
     attach_test_identity(app)
