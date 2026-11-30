@@ -1,4 +1,4 @@
-import { downloadAuthenticatedFile } from "../../../auth/keycloak";
+import { downloadAuthenticatedFile } from "../../../auth/client";
 import {
   useCallback,
   useEffect,
