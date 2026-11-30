@@ -411,3 +411,100 @@ def test_conversation_stream_returns_sse_and_persists_complete_reply(tmp_path) -
     )
     assert [item["role"] for item in history.json()] == ["user", "assistant"]
     assert history.json()[-1]["content"] == "The answer arrives in chunks."
+
+
+def test_plugin_report_contains_only_sources_linked_to_its_project(tmp_path) -> None:
+    app = create_app(
+        load_from_environment=False,
+        database_path=tmp_path / "project-scoped-report.sqlite3",
+    )
+
+    def create_case(question: str) -> str:
+        response = request_api(
+            app,
+            "POST",
+            "/api/v1/research/cases",
+            {"question": question, "discipline": "biomedical research"},
+        )
+        assert response.status_code == 201
+        return response.json()["research_id"]
+
+    research_a = create_case("Investigate the OSMR pathway in a defined disease context.")
+    research_b = create_case("Investigate a separate pathway in another disease context.")
+
+    source_a = request_api(
+        app,
+        "POST",
+        "/api/v1/research/sources",
+        {
+            "source_type": "journal_article",
+            "title": "Project A linked source",
+            "doi": "10.1234/project-a-report-source",
+        },
+    ).json()
+    source_b = request_api(
+        app,
+        "POST",
+        "/api/v1/research/sources",
+        {
+            "source_type": "journal_article",
+            "title": "Project B private source",
+            "doi": "10.1234/project-b-report-source",
+        },
+    ).json()
+
+    for research_id, source in ((research_a, source_a), (research_b, source_b)):
+        evidence = request_api(
+            app,
+            "POST",
+            "/api/v1/research/evidence",
+            {
+                "research_id": research_id,
+                "source_id": source["source_id"],
+                "claim_text": "A project-specific evidence statement with a cautious interpretation.",
+                "claim_type": "association",
+                "direction": "unclear",
+                "assessment_level": "low",
+                "assessment_basis": "A test fixture used only to verify report scoping.",
+                "study_design": "unknown",
+                "source_locator": "Abstract",
+                "limitations": ["Synthetic integration-test content."],
+            },
+        )
+        assert evidence.status_code == 201
+
+    run_response = request_api(
+        app,
+        "POST",
+        "/api/v1/research/runs",
+        {
+            "research_id": research_a,
+            "title": "Project A report run",
+            "request": {"question": "Investigate project A."},
+            "plan": {
+                "summary": "A minimal report-scoping test plan.",
+                "steps": [
+                    {
+                        "title": "Review project A evidence",
+                        "objective": "Keep report content within project A.",
+                        "method": "Use only evidence and sources attached to project A.",
+                        "approval_required": False,
+                    }
+                ],
+            },
+        },
+    )
+    assert run_response.status_code == 201
+    run_id = run_response.json()["run_id"]
+
+    report = request_api(
+        app,
+        "POST",
+        f"/api/v1/plugins/openresearch.report-generation/runs/{run_id}/generate",
+    )
+    assert report.status_code == 200
+    assert "Project A linked source" in report.json()["report"]
+    assert "Project B private source" not in report.json()["report"]
+    assert report.json()["artifact"]["provenance"]["input_source_ids"] == [
+        source_a["source_id"]
+    ]
