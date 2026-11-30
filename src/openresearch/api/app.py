@@ -341,9 +341,14 @@ def create_app(
     @app.post("/api/v1/research/plans", response_model=ResearchPlan)
     async def create_research_plan(
         request: ResearchRequest,
+        http_request: Request,
         research_id: Annotated[UUID | None, Query()] = None,
     ) -> ResearchPlan:
-        """Generate a plan using policy persisted on its research case."""
+        """Generate a plan using policy persisted on its authorized research case."""
+        if research_id is not None:
+            require_project_permission(
+                http_request, research_id, WorkspacePermission.READ_PROJECT
+            )
         active_planner: ResearchPlanner | None = app.state.planner
         if active_planner is None:
             raise HTTPException(
@@ -378,16 +383,9 @@ def create_app(
         )
         if case is None:
             raise HTTPException(status_code=404, detail="Research case does not exist")
-        workspace_id = app.state.project_workspace_resolver(request.research_id)
-        principal = require_authenticated_principal(http_request)
-        if workspace_id is None:
-            raise HTTPException(status_code=404, detail="Research project is not available.")
-        try:
-            require_workspace_permission(
-                principal, workspace_id, WorkspacePermission.CREATE_RESEARCH_RUN
-            )
-        except AuthorizationError as exc:
-            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        require_project_permission(
+            http_request, request.research_id, WorkspacePermission.CREATE_RESEARCH_RUN
+        )
         if case.question != request.request.question:
             raise HTTPException(
                 status_code=409,
