@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 
 from openresearch.plugins.builtin.dependencies import ReportServices, get_report_services
-from openresearch.plugins.security import AuthorizedRunScope, require_run_read_permission
+from openresearch.plugins.security import AuthorizedRunScope, require_run_edit_permission
 from openresearch.reports.generator import build_research_report
 from openresearch.storage.artifacts import ArtifactStorageError
 from openresearch.storage.execution import WorkflowNotFoundError
@@ -17,7 +17,7 @@ router = APIRouter(tags=["plugin:report-generation"])
 def generate_report(
     run_id: UUID,
     services: ReportServices = Depends(get_report_services),
-    authorized_run: AuthorizedRunScope = Depends(require_run_read_permission),
+    authorized_run: AuthorizedRunScope = Depends(require_run_edit_permission),
 ) -> dict:
     """Generate a traceable Markdown report and register it in the existing run workspace."""
     if authorized_run.run_id != run_id:

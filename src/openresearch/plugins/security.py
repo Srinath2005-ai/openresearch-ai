@@ -81,3 +81,8 @@ def require_run_execution_permission(
 def require_run_read_permission(request: Request, run_id: UUID) -> AuthorizedRunScope:
     """Authorize read access against the workspace that owns this exact run."""
     return require_run_project_permission(request, run_id, WorkspacePermission.READ_PROJECT)
+
+
+def require_run_edit_permission(request: Request, run_id: UUID) -> AuthorizedRunScope:
+    """Authorize project-scoped report/artifact writes."""
+    return require_run_project_permission(request, run_id, WorkspacePermission.EDIT_PROJECT)
