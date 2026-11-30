@@ -96,8 +96,8 @@ export function executeVinaDocking(runId, stepId, request, receptorFile, ligandF
   form.append("ligand_file", ligandFile, ligandFile.name);
 
   return requestJson(
-    RUNS_PATH + "/" + encodeURIComponent(runId) +
-      "/steps/" + encodeURIComponent(stepId) + "/docking/vina",
+    "/api/v1/plugins/openresearch.molecular-docking/runs/" + encodeURIComponent(runId) +
+      "/steps/" + encodeURIComponent(stepId) + "/vina",
     {
       method: "POST",
       body: form,
