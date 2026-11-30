@@ -372,7 +372,8 @@ def create_app(
         workspace_id = require_active_workspace(http_request)
         runs = app.state.execution_store.list_runs(research_id=research_id, limit=limit)
         return [
-            run for run in runs
+            run
+            for run in runs
             if app.state.project_workspace_resolver(run.research_id) == workspace_id
         ]
 
