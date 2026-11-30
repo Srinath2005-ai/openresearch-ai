@@ -14,8 +14,8 @@ router = APIRouter(tags=["plugin:literature-search"])
 @router.get("/search", response_model=PubMedSearchResponse)
 async def search_pubmed(
     query: Annotated[str, Query(min_length=3, max_length=500)],
-    limit: Annotated[int, Query(ge=1, le=50)] = 20,
     client: Annotated[PubMedClient, Depends(get_pubmed_client)],
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
 ) -> PubMedSearchResponse:
     """Return PubMed metadata candidates; no source is saved automatically."""
     try:
@@ -28,7 +28,7 @@ async def search_pubmed(
 
 @router.get("/{pmid}/abstract", response_model=PubMedAbstract)
 async def fetch_pubmed_abstract(
-    pmid: str, client: PubMedClient = Depends(get_pubmed_client)
+    pmid: str, client: Annotated[PubMedClient, Depends(get_pubmed_client)]
 ) -> PubMedAbstract:
     """Return an abstract record; this endpoint does not retrieve full text."""
     try:

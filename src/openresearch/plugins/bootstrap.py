@@ -7,14 +7,11 @@ from openresearch.plugins.api import create_plugin_status_router
 from openresearch.plugins.registry import PluginRegistry
 from openresearch.plugins.security import require_authenticated_principal
 
-# Explicit imports are the complete executable backend allowlist. Manifest values
-# never cause imports or code execution.
-from openresearch.plugins.builtin.molecular_docking.plugin import register as register_docking
 from openresearch.plugins.builtin.literature_search.plugin import register as register_literature
+from openresearch.plugins.builtin.molecular_docking.plugin import register as register_docking
 from openresearch.plugins.builtin.protein_analysis.plugin import register as register_protein
 from openresearch.plugins.builtin.report_generation.plugin import register as register_reports
 from openresearch.plugins.builtin.transcriptomics.plugin import register as register_transcriptomics
-
 
 BUILTIN_ENTRYPOINTS = {
     "openresearch.plugins.builtin.molecular_docking.plugin:register": register_docking,

@@ -15,7 +15,6 @@ from openresearch.docking.vina import (
 from openresearch.plugins.builtin.dependencies import DockingServices, get_docking_services
 from openresearch.plugins.security import AuthorizedRunScope, require_run_execution_permission
 from openresearch.storage.artifacts import ArtifactStorageError
-
 from openresearch.storage.execution import WorkflowConflictError, WorkflowNotFoundError
 
 router = APIRouter(tags=["plugin:molecular-docking"])
