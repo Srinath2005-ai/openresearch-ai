@@ -40,7 +40,7 @@ def install_builtin_plugins(app: FastAPI) -> PluginRegistry:
     app.include_router(
         create_plugin_status_router(
             registry,
-            dependencies=(Depends(require_authenticated_project_scope),),
+            dependencies=(Depends(require_authenticated_principal),),
         )
     )
     for registration in registry.registrations():
