@@ -672,6 +672,7 @@ function App() {
               </div>
             )}
             <PluginSlot name="project.overview" />
+            <PluginSlot name="research.run.results" />
           </aside>
         </div>
         </PluginHost>

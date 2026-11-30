@@ -5,6 +5,7 @@ import TranscriptomicsPlugin from "./transcriptomics";
 import ReportGenerationPlugin from "./reports";
 import MolecularDockingPlugin from "./molecular-docking";
 import type { FrontendPlugin, PluginContributionProps } from "./types";
+import type { PluginSlotId } from "./slots";
 import { getResearchRuns } from "./molecular-docking/api.mjs";
 import type { ResearchRunRecord } from "./molecular-docking/types";
 
@@ -117,13 +118,14 @@ function descriptor(
   name: string,
   description: string,
   component: ComponentType<PluginContributionProps>,
+  slot: PluginSlotId = "project.overview",
 ): FrontendPlugin {
   return {
     id,
     name,
     version: "0.1.0",
     description,
-    contributions: [{ id: "project-overview", slot: "project.overview", component }],
+    contributions: [{ id: slot, slot, component }],
   };
 }
 
@@ -132,5 +134,5 @@ export const BUILT_IN_FRONTEND_PLUGINS: readonly FrontendPlugin[] = [
   descriptor("openresearch.protein-analysis", "Protein Analysis", "UniProt and AlphaFold", ProteinContribution),
   descriptor("openresearch.transcriptomics", "Transcriptomics", "GEO and transcriptomic analysis", TranscriptomicsContribution),
   descriptor("openresearch.report-generation", "Report Generation", "Traceable research reports", ReportsContribution),
-  descriptor("openresearch.molecular-docking", "Molecular Docking", "Approval-gated AutoDock Vina", DockingContribution),
+  descriptor("openresearch.molecular-docking", "Molecular Docking", "Approval-gated AutoDock Vina", DockingContribution, "research.run.results"),
 ];
