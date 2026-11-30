@@ -4,6 +4,7 @@ The API accepts signed bearer access tokens only. It does not trust identity hea
 request bodies, or unsigned JWT claims. Configure a dedicated API audience mapper in
 Keycloak so access tokens contain OPENRESEARCH_OIDC_AUDIENCE in the aud claim.
 """
+
 from __future__ import annotations
 
 import os
@@ -36,7 +37,9 @@ class KeycloakOIDCVerifier:
         self.audience = audience
         self.authorized_party = authorized_party
         self.jwks_url = jwks_url or f"{self.issuer}/protocol/openid-connect/certs"
-        if not self.issuer.startswith("https://") and not self.issuer.startswith("http://localhost"):
+        if not self.issuer.startswith("https://") and not self.issuer.startswith(
+            "http://localhost"
+        ):
             raise KeycloakConfigurationError("Keycloak issuer must use HTTPS outside localhost.")
         if not self.audience.strip():
             raise KeycloakConfigurationError("An explicit OIDC API audience is required.")
