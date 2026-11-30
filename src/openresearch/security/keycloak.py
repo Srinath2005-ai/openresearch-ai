@@ -43,7 +43,7 @@ class KeycloakOIDCVerifier:
         self._jwks = PyJWKClient(self.jwks_url, cache_keys=True, lifespan=300)
 
     @classmethod
-    def from_env(cls) -> "KeycloakOIDCVerifier | None":
+    def from_env(cls) -> KeycloakOIDCVerifier | None:
         issuer = os.getenv("OPENRESEARCH_OIDC_ISSUER", "").strip()
         audience = os.getenv("OPENRESEARCH_OIDC_AUDIENCE", "").strip()
         if not issuer and not audience:
