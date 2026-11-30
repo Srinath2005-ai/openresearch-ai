@@ -165,7 +165,9 @@ class AutoDockVinaDockerExecutor:
         log_text = log_path.read_text(encoding="utf-8", errors="replace")
         match = _SCORE_PATTERN.search(log_text + "\n" + process.stdout)
         if match is None:
-            raise DockingExecutionError("Vina completed but did not report a parseable best-pose score")
+            raise DockingExecutionError(
+                "Vina completed but did not report a parseable best-pose score"
+            )
         best_score = float(match.group(1))
         return DockingResult(
             receptor_filename=request.receptor_filename,
