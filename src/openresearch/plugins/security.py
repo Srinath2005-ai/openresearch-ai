@@ -1,6 +1,7 @@
 """Core authentication and project/workspace authorization dependencies.
 
-Keycloak access tokens are verified by the core before a principal is provisioned.
+Local development identity is provisioned only from server configuration and loopback
+requests. External OIDC adapters must verify tokens before provisioning a principal.
 No request-supplied identity header or body field is accepted as authentication.
 """
 
