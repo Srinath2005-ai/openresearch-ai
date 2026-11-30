@@ -160,7 +160,7 @@ class AutoDockVinaDockerExecutor:
         if log_path.stat().st_size > 10 * 1024 * 1024:
             raise DockingExecutionError("Vina log exceeded the 10 MB validation limit")
         pose_text = output_path.read_text(encoding="utf-8", errors="replace")
-        if not re.search(r"^(?:ATOM\\s+|HETATM\\s+)", pose_text, re.MULTILINE):
+        if not re.search(r"^(?:ATOM\s+|HETATM\s+)", pose_text, re.MULTILINE):
             raise DockingExecutionError("Vina pose output contains no parseable atom records")
         log_text = log_path.read_text(encoding="utf-8", errors="replace")
         match = _SCORE_PATTERN.search(log_text + "\n" + process.stdout)
