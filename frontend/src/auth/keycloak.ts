@@ -1,5 +1,9 @@
 import Keycloak from "keycloak-js";
 
+declare global {
+  var __openresearchAuthenticatedFetch: typeof authenticatedFetch | undefined;
+}
+
 const url = import.meta.env.VITE_KEYCLOAK_URL?.trim();
 const realm = import.meta.env.VITE_KEYCLOAK_REALM?.trim();
 const clientId = import.meta.env.VITE_KEYCLOAK_CLIENT_ID?.trim();
@@ -42,3 +46,6 @@ export async function authenticatedFetch(
     credentials: "same-origin",
   });
 }
+
+
+globalThis.__openresearchAuthenticatedFetch = authenticatedFetch;
