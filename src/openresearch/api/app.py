@@ -1,6 +1,7 @@
 """FastAPI application for research planning and the local evidence ledger."""
 
 import asyncio
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -8,7 +9,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from starlette.concurrency import run_in_threadpool
 
@@ -287,6 +288,22 @@ def create_app(
     app.state.dev_identity_name = os.getenv(
         "OPENRESEARCH_DEV_IDENTITY_NAME", "Local development"
     ).strip() or "Local development"
+
+    @app.middleware("http")
+    async def restrict_development_server_to_loopback(request: Request, call_next):
+        """Keep every API surface local while the shared development identity is enabled."""
+        if app.state.dev_identity_enabled:
+            client_host = request.client.host if request.client else ""
+            try:
+                is_loopback = ipaddress.ip_address(client_host).is_loopback
+            except ValueError:
+                is_loopback = False
+            if not is_loopback:
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "Local development mode accepts loopback clients only."},
+                )
+        return await call_next(request)
     try:
         app.state.keycloak_verifier = (
             KeycloakOIDCVerifier.from_env() if load_from_environment else None
