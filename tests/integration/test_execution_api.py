@@ -473,7 +473,9 @@ def test_plugin_report_contains_only_sources_linked_to_its_project(tmp_path) -> 
             {
                 "research_id": research_id,
                 "source_id": source["source_id"],
-                "claim_text": "A project-specific evidence statement with a cautious interpretation.",
+                "claim_text": (
+                    "A project-specific evidence statement with a cautious interpretation."
+                ),
                 "claim_type": "association",
                 "direction": "unclear",
                 "assessment_level": "low",
