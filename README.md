@@ -93,6 +93,14 @@ identity is fixed by the server, does not accept identity headers, and is restri
 loopback clients. The five plugins are enabled only because their IDs are explicitly
 allowlisted; a missing external service or optional runtime is still reported as unavailable.
 
+The normal CI suite executes PyDESeq2 on a deterministic synthetic count matrix and
+exercises each plugin API with controlled provider fixtures. To verify live public providers,
+manually run **Actions → Live Scientific Provider Smoke Tests**. That workflow makes real
+PubMed, GEO, UniProt, AlphaFold structure-download, and Enrichr requests. It is deliberately
+separate from normal CI because public services can rate-limit or become unavailable.
+Real AutoDock Vina execution is not part of that live workflow: it requires a locally
+available digest-pinned Docker image and prepared receptor/ligand PDBQT inputs.
+
 For a cloud provider, configure `OPENRESEARCH_CLOUD_LLM_BASE_URL`, `OPENRESEARCH_CLOUD_LLM_MODEL`, and its API key in your local environment or secret manager. Cloud use is disabled until configured and permitted by the research-case data policy. Use the exact endpoint/model identifier exposed by the provider. Never commit provider credentials.
 
 The older `OPENRESEARCH_LLM_BASE_URL` and `OPENRESEARCH_LLM_MODEL` variables remain supported for compatibility; the explicit local/cloud variables are preferred.
