@@ -56,7 +56,9 @@ def test_owner_can_perform_every_workspace_permission(workspace_id):
 def test_admin_can_manage_members_but_not_owner_only_operations(workspace_id):
     principal = make_principal(workspace_id, WorkspaceRole.ADMIN)
 
-    membership = require_workspace_permission(principal, workspace_id, WorkspacePermission.MANAGE_MEMBERS)
+    membership = require_workspace_permission(
+        principal, workspace_id, WorkspacePermission.MANAGE_MEMBERS
+    )
     assert membership.role == WorkspaceRole.ADMIN
 
     with pytest.raises(AuthorizationError):
@@ -88,7 +90,9 @@ def test_viewer_is_read_only(workspace_id):
         require_workspace_permission(principal, workspace_id, WorkspacePermission.EDIT_PROJECT)
 
     with pytest.raises(AuthorizationError):
-        require_workspace_permission(principal, workspace_id, WorkspacePermission.EXECUTE_RESEARCH_RUN)
+        require_workspace_permission(
+            principal, workspace_id, WorkspacePermission.EXECUTE_RESEARCH_RUN
+        )
 
 
 @pytest.mark.parametrize(
