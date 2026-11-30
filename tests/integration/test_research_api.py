@@ -30,7 +30,6 @@ def attach_test_identity(app) -> None:
     app.state._test_identity_middleware = True
 
 
-
 class StubModel:
     """Deterministic chat model for API integration tests."""
 
