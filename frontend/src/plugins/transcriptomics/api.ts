@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "../../auth/keycloak";
 export interface GeoDataset {
   accession: string;
   title: string;
@@ -85,13 +86,13 @@ async function errorFrom(response: Response): Promise<PluginApiError> {
 }
 
 async function getJson<T>(path: string): Promise<T> {
-  let response = await fetch(path, { credentials: "same-origin" });
+  let response = await authenticatedFetch(path, { credentials: "same-origin" });
   if (!response.ok) throw await errorFrom(response);
   return (await response.json()) as T;
 }
 
 async function postJson<T>(path: string, payload: unknown): Promise<T> {
-  const response = await fetch(path, {
+  const response = await authenticatedFetch(path, {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
@@ -150,7 +151,7 @@ export async function runDifferentialExpression(
   form.append("reference_level", input.referenceLevel);
   form.append("alpha", String(input.alpha));
   form.append("n_cpus", String(input.nCpus));
-  const response = await fetch(
+  const response = await authenticatedFetch(
     `/api/v1/research/runs/${encodeURIComponent(runId)}/steps/${encodeURIComponent(stepId)}/analysis/differential-expression`,
     { method: "POST", credentials: "same-origin", body: form },
   );
