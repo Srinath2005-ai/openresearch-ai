@@ -7,7 +7,7 @@ description: Search PubMed bibliographic metadata and retrieve PubMed abstracts.
 kind: research_capability
 core_compatibility: ">=0.2.0 <1.0.0"
 backend:
-  entrypoint: plugin:create_router
+  entrypoint: openresearch.plugins.builtin.literature_search.plugin:register
 frontend:
   entrypoint: frontend/src/plugins/literature/index.tsx
   navigation:
@@ -25,7 +25,7 @@ configuration:
 resources:
   cpu_class: light
   memory_mb: 256
-  network: ncbi_required
+  network: provider_required
   max_execution_seconds: 45
 data_handling:
   data_classes:

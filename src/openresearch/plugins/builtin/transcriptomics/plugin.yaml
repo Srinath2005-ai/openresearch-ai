@@ -7,7 +7,7 @@ description: Discover GEO Series and run existing approval-gated transcriptomic 
 kind: research_capability
 core_compatibility: ">=0.2.0 <1.0.0"
 backend:
-  entrypoint: plugin:create_router
+  entrypoint: openresearch.plugins.builtin.transcriptomics.plugin:register
 frontend:
   entrypoint: frontend/src/plugins/transcriptomics/index.tsx
   navigation:
@@ -30,7 +30,7 @@ configuration:
 resources:
   cpu_class: heavy
   memory_mb: 4096
-  network: ncbi_and_enrichr
+  network: provider_required
   max_execution_seconds: 3600
 data_handling:
   data_classes:

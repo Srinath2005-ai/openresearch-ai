@@ -7,7 +7,7 @@ description: Generate reproducible Markdown reports from persisted runs, evidenc
 kind: research_capability
 core_compatibility: ">=0.2.0 <1.0.0"
 backend:
-  entrypoint: plugin:create_router
+  entrypoint: openresearch.plugins.builtin.report_generation.plugin:register
 frontend:
   entrypoint: frontend/src/plugins/reports/index.tsx
   navigation:

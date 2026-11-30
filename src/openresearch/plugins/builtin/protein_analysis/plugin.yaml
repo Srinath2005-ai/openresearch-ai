@@ -7,7 +7,7 @@ description: Resolve UniProt protein records and retrieve AlphaFold prediction m
 kind: research_capability
 core_compatibility: ">=0.2.0 <1.0.0"
 backend:
-  entrypoint: plugin:create_router
+  entrypoint: openresearch.plugins.builtin.protein_analysis.plugin:register
 frontend:
   entrypoint: frontend/src/plugins/protein-analysis/index.tsx
   navigation:
@@ -28,7 +28,7 @@ configuration:
 resources:
   cpu_class: light
   memory_mb: 512
-  network: uniprot_and_alphafold_required
+  network: provider_required
   max_execution_seconds: 180
 data_handling:
   data_classes:

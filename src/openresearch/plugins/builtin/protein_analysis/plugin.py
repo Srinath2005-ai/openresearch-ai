@@ -1,20 +1,32 @@
-"""Built-in UniProt/AlphaFold plugin router factory."""
+"""Core registrar adapter for the protein analysis built-in plugin."""
 
-from fastapi import APIRouter
+from openresearch.plugins.api import PluginRegistrar
 
-from .config import ProteinAnalysisPluginConfig
 from .routes import router
 
 PLUGIN_ID = "openresearch.protein_analysis"
-PLUGIN_CONFIG_SCHEMA = ProteinAnalysisPluginConfig
-CAPABILITIES = (
-    "protein.uniprot.search",
-    "protein.uniprot.record",
-    "protein.alphafold.prediction",
-    "protein.alphafold.download",
-)
 
+def register(registrar: PluginRegistrar) -> None:
+    if registrar.manifest.id != PLUGIN_ID:
+        raise ValueError("Plugin registrar manifest does not match this adapter.")
+    registrar.register_router(router)
+    registrar.register_capability("protein.uniprot.search")
+    registrar.register_capability("protein.uniprot.record")
+    registrar.register_capability("protein.alphafold.prediction")
+    registrar.register_capability("protein.alphafold.download")
+"""Core registrar adapter for the protein analysis built-in plugin."""
 
-def create_router() -> APIRouter:
-    """Return protein metadata routes for core registration."""
-    return router
+from openresearch.plugins.api import PluginRegistrar
+
+from .routes import router
+
+PLUGIN_ID = "openresearch.protein_analysis"
+
+def register(registrar: PluginRegistrar) -> None:
+    if registrar.manifest.id != PLUGIN_ID:
+        raise ValueError("Plugin registrar manifest does not match this adapter.")
+    registrar.register_router(router)
+    registrar.register_capability("protein.uniprot.search")
+    registrar.register_capability("protein.uniprot.record")
+    registrar.register_capability("protein.alphafold.prediction")
+    registrar.register_capability("protein.alphafold.download")

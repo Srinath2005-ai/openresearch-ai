@@ -1,20 +1,28 @@
-"""Built-in PubMed plugin router factory.
+"""Core registrar adapter for the literature search built-in plugin."""
 
-The core PluginRegistrar is not present on this branch yet. This deliberately exports
-a router factory rather than guessing the registrar's Python signature. Workstream 01
-must bind this factory through the agreed registrar before the manifest can be activated.
-"""
+from openresearch.plugins.api import PluginRegistrar
 
-from fastapi import APIRouter
-
-from .config import LiteraturePluginConfig
 from .routes import router
 
 PLUGIN_ID = "openresearch.literature_search"
-PLUGIN_CONFIG_SCHEMA = LiteraturePluginConfig
-CAPABILITIES = ("literature.pubmed.search", "literature.pubmed.abstract")
 
+def register(registrar: PluginRegistrar) -> None:
+    if registrar.manifest.id != PLUGIN_ID:
+        raise ValueError("Plugin registrar manifest does not match this adapter.")
+    registrar.register_router(router)
+    registrar.register_capability("literature.pubmed.search")
+    registrar.register_capability("literature.pubmed.abstract")
+"""Core registrar adapter for the literature search built-in plugin."""
 
-def create_router() -> APIRouter:
-    """Return the plugin's namespaced routes for core registration."""
-    return router
+from openresearch.plugins.api import PluginRegistrar
+
+from .routes import router
+
+PLUGIN_ID = "openresearch.literature_search"
+
+def register(registrar: PluginRegistrar) -> None:
+    if registrar.manifest.id != PLUGIN_ID:
+        raise ValueError("Plugin registrar manifest does not match this adapter.")
+    registrar.register_router(router)
+    registrar.register_capability("literature.pubmed.search")
+    registrar.register_capability("literature.pubmed.abstract")

@@ -1,20 +1,32 @@
-"""Built-in transcriptomics plugin router factory."""
+"""Core registrar adapter for the transcriptomics built-in plugin."""
 
-from fastapi import APIRouter
+from openresearch.plugins.api import PluginRegistrar
 
-from .config import TranscriptomicsPluginConfig
 from .routes import router
 
 PLUGIN_ID = "openresearch.transcriptomics"
-PLUGIN_CONFIG_SCHEMA = TranscriptomicsPluginConfig
-CAPABILITIES = (
-    "transcriptomics.geo.search",
-    "transcriptomics.geo.download",
-    "transcriptomics.differential_expression",
-    "transcriptomics.pathway_enrichment",
-)
 
+def register(registrar: PluginRegistrar) -> None:
+    if registrar.manifest.id != PLUGIN_ID:
+        raise ValueError("Plugin registrar manifest does not match this adapter.")
+    registrar.register_router(router)
+    registrar.register_capability("transcriptomics.geo.search")
+    registrar.register_capability("transcriptomics.geo.download")
+    registrar.register_capability("transcriptomics.differential_expression")
+    registrar.register_capability("transcriptomics.pathway_enrichment")
+"""Core registrar adapter for the transcriptomics built-in plugin."""
 
-def create_router() -> APIRouter:
-    """Return GEO discovery routes; analysis remains on approval-gated core routes."""
-    return router
+from openresearch.plugins.api import PluginRegistrar
+
+from .routes import router
+
+PLUGIN_ID = "openresearch.transcriptomics"
+
+def register(registrar: PluginRegistrar) -> None:
+    if registrar.manifest.id != PLUGIN_ID:
+        raise ValueError("Plugin registrar manifest does not match this adapter.")
+    registrar.register_router(router)
+    registrar.register_capability("transcriptomics.geo.search")
+    registrar.register_capability("transcriptomics.geo.download")
+    registrar.register_capability("transcriptomics.differential_expression")
+    registrar.register_capability("transcriptomics.pathway_enrichment")

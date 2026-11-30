@@ -1,15 +1,28 @@
-"""Built-in report-generation plugin router factory."""
+"""Core registrar adapter for the report generation built-in plugin."""
 
-from fastapi import APIRouter
+from openresearch.plugins.api import PluginRegistrar
 
-from .config import ReportGenerationPluginConfig
 from .routes import router
 
 PLUGIN_ID = "openresearch.report_generation"
-PLUGIN_CONFIG_SCHEMA = ReportGenerationPluginConfig
-CAPABILITIES = ("report.generate", "report.artifacts.read")
 
+def register(registrar: PluginRegistrar) -> None:
+    if registrar.manifest.id != PLUGIN_ID:
+        raise ValueError("Plugin registrar manifest does not match this adapter.")
+    registrar.register_router(router)
+    registrar.register_capability("report.generate")
+    registrar.register_capability("report.artifacts.read")
+"""Core registrar adapter for the report generation built-in plugin."""
 
-def create_router() -> APIRouter:
-    """Return report generation routes for core registration."""
-    return router
+from openresearch.plugins.api import PluginRegistrar
+
+from .routes import router
+
+PLUGIN_ID = "openresearch.report_generation"
+
+def register(registrar: PluginRegistrar) -> None:
+    if registrar.manifest.id != PLUGIN_ID:
+        raise ValueError("Plugin registrar manifest does not match this adapter.")
+    registrar.register_router(router)
+    registrar.register_capability("report.generate")
+    registrar.register_capability("report.artifacts.read")
