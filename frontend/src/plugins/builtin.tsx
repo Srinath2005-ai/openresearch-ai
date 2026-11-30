@@ -9,12 +9,85 @@ import type { PluginSlotId } from "./slots";
 import { getResearchRuns } from "./molecular-docking/api.mjs";
 import type { ResearchRunRecord } from "./molecular-docking/types";
 
+function useProjectRuns(projectId: string | null) {
+  const [runs, setRuns] = useState<ResearchRunRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setRuns([]);
+    setError(null);
+    if (!projectId) {
+      setLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    setLoading(true);
+    getResearchRuns(projectId, { signal: controller.signal })
+      .then((items) => {
+        if (!controller.signal.aborted) setRuns(items);
+      })
+      .catch((reason: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(reason instanceof Error ? reason.message : "Could not load research runs.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [projectId]);
+
+  return { runs, loading, error };
+}
+
 function LiteratureContribution({ project }: PluginContributionProps) {
   return <LiteraturePlugin researchId={project?.project_id ?? null} />;
 }
+
 function ProteinContribution({ project }: PluginContributionProps) {
-  return <ProteinAnalysisPlugin researchId={project?.project_id ?? null} />;
+  const projectId = project?.project_id ?? null;
+  const { runs, loading, error } = useProjectRuns(projectId);
+  const [runId, setRunId] = useState("");
+  const [stepId, setStepId] = useState("");
+
+  useEffect(() => {
+    setRunId(runs[0]?.run_id ?? "");
+    setStepId("");
+  }, [projectId, runs]);
+
+  const run = runs.find((item) => item.run_id === runId) ?? null;
+  const approvedSteps = run && (run.status === "approved" || run.status === "running")
+    ? run.steps.filter((step) =>
+      step.execution_operation === "alphafold_structure_download" &&
+      step.approval_status === "approved" &&
+      step.status === "approved"
+    )
+    : [];
+
+  return (
+    <section className="science-plugin">
+      <div className="science-plugin__run-row">
+        <label>Research run
+          <select value={runId} onChange={(event) => { setRunId(event.target.value); setStepId(""); }}>
+            <option value="">Select run</option>
+            {runs.map((item) => <option key={item.run_id} value={item.run_id}>{item.title} · {item.status}</option>)}
+          </select>
+        </label>
+        <label>Approved AlphaFold download step
+          <select value={stepId} onChange={(event) => setStepId(event.target.value)}>
+            <option value="">No approved step selected</option>
+            {approvedSteps.map((step) => <option key={step.step_id} value={step.step_id}>{step.ordinal}. {step.title}</option>)}
+          </select>
+        </label>
+        {loading && <span>Loading runs…</span>}
+        {error && <span role="alert">{error}</span>}
+      </div>
+      <ProteinAnalysisPlugin researchId={projectId} runId={runId || null} stepId={stepId || null} />
+    </section>
+  );
 }
+
 function TranscriptomicsContribution({ project }: PluginContributionProps) {
   const [runs, setRuns] = useState<ResearchRunRecord[]>([]);
   const [runId, setRunId] = useState("");
@@ -50,16 +123,17 @@ function TranscriptomicsContribution({ project }: PluginContributionProps) {
   }, [project?.project_id]);
 
   const run = runs.find((item) => item.run_id === runId) ?? null;
+  const runAllowsExecution = run?.status === "approved" || run?.status === "running";
   const approvedStep = (operation: string, selectedId: string) =>
-    (run?.status === "approved" || run?.status === "running") ? run.steps.find((step) =>
+    runAllowsExecution ? run?.steps.find((step) =>
       step.step_id === selectedId &&
       step.execution_operation === operation &&
       step.approval_status === "approved" &&
       step.status === "approved"
     )?.step_id ?? "" : "";
-  const geoSteps = (run?.status === "approved" || run?.status === "running") ? run.steps.filter((step) => step.execution_operation === "geo_series_matrix_download" && step.approval_status === "approved" && step.status === "approved") : [];
-  const deSteps = (run?.status === "approved" || run?.status === "running") ? run.steps.filter((step) => step.execution_operation === "differential_expression" && step.approval_status === "approved" && step.status === "approved") : [];
-  const pathwaySteps = (run?.status === "approved" || run?.status === "running") ? run.steps.filter((step) => step.execution_operation === "pathway_enrichment" && step.approval_status === "approved" && step.status === "approved") : [];
+  const geoSteps = runAllowsExecution ? run?.steps.filter((step) => step.execution_operation === "geo_series_matrix_download" && step.approval_status === "approved" && step.status === "approved") ?? [] : [];
+  const deSteps = runAllowsExecution ? run?.steps.filter((step) => step.execution_operation === "differential_expression" && step.approval_status === "approved" && step.status === "approved") ?? [] : [];
+  const pathwaySteps = runAllowsExecution ? run?.steps.filter((step) => step.execution_operation === "pathway_enrichment" && step.approval_status === "approved" && step.status === "approved") ?? [] : [];
 
   return (
     <section className="science-plugin">
@@ -105,9 +179,33 @@ function TranscriptomicsContribution({ project }: PluginContributionProps) {
     </section>
   );
 }
+
 function ReportsContribution({ project }: PluginContributionProps) {
-  return <ReportGenerationPlugin researchId={project?.project_id ?? null} />;
+  const projectId = project?.project_id ?? null;
+  const { runs, loading, error } = useProjectRuns(projectId);
+  const [runId, setRunId] = useState("");
+
+  useEffect(() => {
+    setRunId(runs[0]?.run_id ?? "");
+  }, [projectId, runs]);
+
+  return (
+    <section className="science-plugin">
+      <div className="science-plugin__run-row">
+        <label>Research run
+          <select value={runId} onChange={(event) => setRunId(event.target.value)}>
+            <option value="">Select run</option>
+            {runs.map((item) => <option key={item.run_id} value={item.run_id}>{item.title} · {item.status}</option>)}
+          </select>
+        </label>
+        {loading && <span>Loading runs…</span>}
+        {error && <span role="alert">{error}</span>}
+      </div>
+      <ReportGenerationPlugin researchId={projectId} runId={runId || null} />
+    </section>
+  );
 }
+
 function DockingContribution({ project }: PluginContributionProps) {
   if (!project) return <p>Select a research project to use molecular docking.</p>;
   return <MolecularDockingPlugin researchId={project.project_id} />;
