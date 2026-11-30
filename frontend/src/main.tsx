@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
-import { initializeKeycloak } from "./auth/keycloak";
+import "./auth/client";
 import "./styles.css";
 
 const rootElement = document.getElementById("root");
@@ -10,34 +10,25 @@ if (!rootElement) {
 }
 
 const root = createRoot(rootElement);
-const authConfigured = Boolean(
-  import.meta.env.VITE_KEYCLOAK_URL &&
-  import.meta.env.VITE_KEYCLOAK_REALM &&
-  import.meta.env.VITE_KEYCLOAK_CLIENT_ID,
-);
+const localDevelopmentEnabled =
+  import.meta.env.DEV &&
+  import.meta.env.VITE_OPENRESEARCH_LOCAL_DEV_IDENTITY === "true";
 
-if (!authConfigured) {
+if (!localDevelopmentEnabled) {
   root.render(
-    <main className="auth-setup">
-      <h1>Keycloak configuration required</h1>
-      <p>Set VITE_KEYCLOAK_URL, VITE_KEYCLOAK_REALM and VITE_KEYCLOAK_CLIENT_ID, then restart the frontend.</p>
+    <main className="auth-setup" role="alert">
+      <h1>Local development mode is disabled</h1>
+      <p>
+        Start the Vite development server with VITE_OPENRESEARCH_LOCAL_DEV_IDENTITY=true.
+        The backend must separately enable its loopback-only development identity.
+      </p>
+      <p>External identity-provider integration is deferred to a later phase.</p>
     </main>,
   );
 } else {
-  void initializeKeycloak()
-    .then(() => {
-      root.render(
-        <StrictMode>
-          <App />
-        </StrictMode>,
-      );
-    })
-    .catch(() => {
-      root.render(
-        <main className="auth-setup" role="alert">
-          <h1>Keycloak sign-in failed</h1>
-          <p>Check the realm URL, public SPA client, redirect URI and Keycloak availability.</p>
-        </main>,
-      );
-    });
+  root.render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
 }
