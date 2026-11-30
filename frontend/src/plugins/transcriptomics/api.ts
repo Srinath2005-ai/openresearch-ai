@@ -84,11 +84,8 @@ async function errorFrom(response: Response): Promise<PluginApiError> {
   return new PluginApiError(message, response.status);
 }
 
-async function getJson<T>(path: string, fallbackPath?: string): Promise<T> {
+async function getJson<T>(path: string): Promise<T> {
   let response = await fetch(path, { credentials: "same-origin" });
-  if (response.status === 404 && fallbackPath) {
-    response = await fetch(fallbackPath, { credentials: "same-origin" });
-  }
   if (!response.ok) throw await errorFrom(response);
   return (await response.json()) as T;
 }

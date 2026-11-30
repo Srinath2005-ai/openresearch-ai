@@ -49,12 +49,8 @@ export class PluginApiError extends Error {
 async function requestJson<T>(
   path: string,
   options: RequestInit = {},
-  fallbackPath?: string,
 ): Promise<T> {
   let response = await fetch(path, { ...options, credentials: "same-origin" });
-  if (response.status === 404 && fallbackPath) {
-    response = await fetch(fallbackPath, { ...options, credentials: "same-origin" });
-  }
   if (!response.ok) {
     let message = `Request failed (${response.status})`;
     try {
