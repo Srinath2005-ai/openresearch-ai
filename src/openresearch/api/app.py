@@ -953,14 +953,14 @@ def create_app(
         http_request: Request,
     ):
         """Run Enrichr only after explicit approval to transmit the gene list externally."""
-        require_run_project_permission(
-            http_request, run_id, WorkspacePermission.EXECUTE_RESEARCH_RUN
-        )
         if not request.external_service_approved:
             raise HTTPException(
                 status_code=403,
                 detail="Explicit approval is required before sending gene identifiers to Enrichr.",
             )
+        require_run_project_permission(
+            http_request, run_id, WorkspacePermission.EXECUTE_RESEARCH_RUN
+        )
         try:
             app.state.execution_store.start_step(
                 run_id,
