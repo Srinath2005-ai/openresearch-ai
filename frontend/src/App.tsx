@@ -5,6 +5,7 @@ import {
   getConversationMessages,
   getConversations,
   getHealth,
+  getPluginStatus,
   getResearchCases,
   streamConversationMessage,
 } from "./api";
@@ -13,6 +14,9 @@ import type {
   HealthResponse,
   ResearchCase,
 } from "./types";
+import { PluginHost } from "./components/plugins/PluginHost.ts";
+import { PluginSlot } from "./components/plugins/PluginSlot.ts";
+import type { PluginHostState } from "./plugins/types.ts";
 
 const starterPrompts = [
   {
@@ -69,6 +73,7 @@ function MessageBubble({ message }: { message: ConversationMessage }) {
 
 function App() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [pluginState, setPluginState] = useState<PluginHostState>({ phase: "loading", statuses: [] });
   const [backendError, setBackendError] = useState<string | null>(null);
   const [cases, setCases] = useState<ResearchCase[]>([]);
   const [activeCaseId, setActiveCaseId] = useState<string | null>(null);
@@ -134,6 +139,27 @@ function App() {
       mounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setPluginState({ phase: "loading", statuses: [] });
+    getPluginStatus(controller.signal)
+      .then((snapshot) => {
+        if (!controller.signal.aborted) {
+          setPluginState({ phase: "ready", statuses: snapshot.plugins });
+        }
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setPluginState({
+            phase: "error",
+            statuses: [],
+            errorMessage: friendlyError(error),
+          });
+        }
+      });
+    return () => controller.abort();
+  }, [activeCaseId]);
 
   useEffect(() => {
     const sequence = ++requestSequence.current;
@@ -421,6 +447,7 @@ function App() {
           </div>
         )}
 
+        <PluginHost state={pluginState} project={activeCase ? { project_id: activeCase.research_id } : null}>
         <div className="workspace-content">
           <section className="conversation-column">
             {activeCase ? (
@@ -644,8 +671,10 @@ function App() {
                 <p>Choose a project or create a new one to see its research context here.</p>
               </div>
             )}
+            <PluginSlot name="project.overview" />
           </aside>
         </div>
+        </PluginHost>
       </main>
 
       {createOpen && (

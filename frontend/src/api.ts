@@ -5,6 +5,7 @@ import type {
   ResearchCase,
   ResearchCaseCreate,
 } from "./types";
+import type { PluginRuntimeSnapshot } from "./plugins/types.ts";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 
@@ -50,6 +51,10 @@ async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> 
   }
 
   return (await response.json()) as T;
+}
+
+export function getPluginStatus(signal?: AbortSignal): Promise<PluginRuntimeSnapshot> {
+  return requestJson<PluginRuntimeSnapshot>("/api/v1/plugins", { signal });
 }
 
 export function getHealth(): Promise<HealthResponse> {
