@@ -1364,9 +1364,7 @@ def create_app(
         response_model=EvidenceRecord,
         status_code=201,
     )
-    def create_evidence(
-        request: EvidenceInput, http_request: Request
-    ) -> EvidenceRecord:
+    def create_evidence(request: EvidenceInput, http_request: Request) -> EvidenceRecord:
         """Create a paraphrased evidence claim only inside an authorized project."""
         require_project_permission(
             http_request, request.research_id, WorkspacePermission.EDIT_PROJECT
@@ -1391,9 +1389,7 @@ def create_app(
     ) -> list[EvidenceRecord]:
         """List evidence only from projects visible in the active workspace."""
         if research_id is not None:
-            require_project_permission(
-                http_request, research_id, WorkspacePermission.READ_PROJECT
-            )
+            require_project_permission(http_request, research_id, WorkspacePermission.READ_PROJECT)
             return app.state.evidence_store.list_evidence(
                 research_id=research_id,
                 source_id=source_id,
