@@ -33,6 +33,43 @@ class AuthorizedRunScope:
     principal: AuthenticatedPrincipal
 
 
+@dataclass(frozen=True, slots=True)
+class AuthorizedProjectScope:
+    research_id: UUID
+    workspace_id: UUID
+    principal: AuthenticatedPrincipal
+
+
+def require_project_permission(
+    request: Request,
+    research_id: UUID,
+    permission: WorkspacePermission,
+) -> AuthorizedProjectScope:
+    """Resolve project -> workspace and enforce the requested permission."""
+    principal = require_authenticated_principal(request)
+    resolver = getattr(request.app.state, "project_workspace_resolver", None)
+    if not callable(resolver):
+        raise HTTPException(
+            status_code=503,
+            detail="Project-to-workspace authorization mapping is not configured.",
+        )
+    workspace_id = resolver(research_id)
+    if not isinstance(workspace_id, UUID):
+        raise HTTPException(status_code=404, detail="Research project is not available.")
+    selected_workspace = request.headers.get("x-workspace-id", "").strip()
+    if selected_workspace and selected_workspace != str(workspace_id):
+        raise HTTPException(status_code=403, detail="The project is outside the selected workspace.")
+    try:
+        require_workspace_permission(principal, workspace_id, permission)
+    except AuthorizationError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    return AuthorizedProjectScope(
+        research_id=research_id,
+        workspace_id=workspace_id,
+        principal=principal,
+    )
+
+
 def require_authenticated_principal(request: Request) -> AuthenticatedPrincipal:
     """Resolve a configured loopback-only dev identity or a verified OIDC principal."""
     cached = getattr(request.state, "authenticated_principal", None)
