@@ -44,9 +44,7 @@ def request_api(app, method: str, path: str, payload: dict | None = None):
     return asyncio.run(send_request())
 
 
-def test_docking_plugin_requires_approval_and_registers_provenance(
-    tmp_path, monkeypatch
-) -> None:
+def test_docking_plugin_requires_approval_and_registers_provenance(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("OPENRESEARCH_ENABLED_PLUGINS", "openresearch.molecular-docking")
 
     class FakeExecutor:
@@ -151,11 +149,11 @@ def test_docking_plugin_requires_approval_and_registers_provenance(
                 data={"request_json": json.dumps(request_payload)},
                 files={
                     "receptor_file": (
-                        "receptor.pdbqt", b"ATOM receptor\\n", "application/octet-stream"
+                        "receptor.pdbqt",
+                        b"ATOM receptor\\n",
+                        "application/octet-stream",
                     ),
-                    "ligand_file": (
-                        "ligand.pdbqt", b"ATOM ligand\\n", "application/octet-stream"
-                    ),
+                    "ligand_file": ("ligand.pdbqt", b"ATOM ligand\\n", "application/octet-stream"),
                 },
             )
 
