@@ -1445,9 +1445,7 @@ def create_app(
     @app.get(
         "/api/v1/research/evidence/{evidence_id}/classification-amendments",
     )
-    def list_evidence_classification_amendments(
-        evidence_id: UUID, http_request: Request
-    ):
+    def list_evidence_classification_amendments(evidence_id: UUID, http_request: Request):
         """Return amendment history only to members of the owning project."""
         existing = app.state.evidence_store.get_evidence(evidence_id)
         if existing is None:
