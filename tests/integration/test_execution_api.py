@@ -7,6 +7,7 @@ import httpx
 from openresearch.api.app import create_app
 from openresearch.contracts.identity import VerifiedExternalIdentity
 
+
 def attach_test_identity(app) -> None:
     """Emulate a trusted identity adapter in API integration tests."""
     if getattr(app.state, "_test_identity_middleware", False):
