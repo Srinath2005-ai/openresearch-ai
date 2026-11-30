@@ -664,8 +664,11 @@ def create_app(
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     @app.post("/api/v1/research/runs/{run_id}/steps/{step_id}/datasets/geo/{accession}/download")
-    async def download_geo_series_matrix(run_id: UUID, step_id: UUID, accession: str):
-        """Download the compressed GEO Series Matrix into a private run workspace."""
+    async def download_geo_series_matrix(
+        run_id: UUID, step_id: UUID, accession: str, http_request: Request
+    ):
+        """Download the compressed GEO Series Matrix into an authorized run workspace."""
+        require_run_project_permission(http_request, run_id, WorkspacePermission.EXECUTE_RESEARCH_RUN)
         try:
             app.state.execution_store.start_step(
                 run_id,
@@ -725,9 +728,11 @@ def create_app(
         run_id: UUID,
         step_id: UUID,
         accession: str,
+        http_request: Request,
         format: str = Query(default="cif", pattern="^(cif|pdb)$"),
     ):
         """Download an AlphaFold prediction and store checksum/provenance."""
+        require_run_project_permission(http_request, run_id, WorkspacePermission.EXECUTE_RESEARCH_RUN)
         try:
             app.state.execution_store.start_step(
                 run_id,
@@ -789,6 +794,7 @@ def create_app(
     async def execute_differential_expression(
         run_id: UUID,
         step_id: UUID,
+        http_request: Request,
         counts_file: Annotated[UploadFile, File()],
         metadata_file: Annotated[UploadFile, File()],
         condition_column: Annotated[str, Form()],
@@ -798,6 +804,7 @@ def create_app(
         n_cpus: Annotated[int, Form()] = 2,
     ):
         """Run PyDESeq2 from user-supplied raw integer counts and sample metadata."""
+        require_run_project_permission(http_request, run_id, WorkspacePermission.EXECUTE_RESEARCH_RUN)
         try:
             app.state.execution_store.start_step(
                 run_id,
@@ -931,8 +938,10 @@ def create_app(
         run_id: UUID,
         step_id: UUID,
         request: PathwayEnrichmentRequest,
+        http_request: Request,
     ):
         """Run Enrichr only after explicit approval to transmit the gene list externally."""
+        require_run_project_permission(http_request, run_id, WorkspacePermission.EXECUTE_RESEARCH_RUN)
         if not request.external_service_approved:
             raise HTTPException(
                 status_code=403,
@@ -1023,8 +1032,11 @@ def create_app(
     @app.post(
         "/api/v1/research/runs/{run_id}/artifacts/{artifact_id}/inspect-geo-series-matrix",
     )
-    async def inspect_geo_artifact(run_id: UUID, artifact_id: UUID) -> GeoSeriesMatrixInspection:
+    async def inspect_geo_artifact(
+        run_id: UUID, artifact_id: UUID, http_request: Request
+    ) -> GeoSeriesMatrixInspection:
         """Inspect a downloaded GEO Series Matrix and preserve a JSON report artifact."""
+        require_run_project_permission(http_request, run_id, WorkspacePermission.READ_ARTIFACT)
         try:
             run = app.state.execution_store.get_run(run_id)
             artifact = app.state.execution_store.get_artifact(run_id, artifact_id)
