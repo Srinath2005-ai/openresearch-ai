@@ -1,4 +1,5 @@
 """Backend registrar adapter for the molecular docking capability."""
+
 from openresearch.plugins.api import PluginRegistrar
 
 from .routes import router

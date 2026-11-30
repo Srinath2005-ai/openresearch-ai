@@ -69,13 +69,9 @@ def require_run_project_permission(
     )
 
 
-def require_run_execution_permission(
-    request: Request, run_id: UUID
-) -> AuthorizedRunScope:
+def require_run_execution_permission(request: Request, run_id: UUID) -> AuthorizedRunScope:
     """Authorize execution against the workspace that owns this exact run."""
-    return require_run_project_permission(
-        request, run_id, WorkspacePermission.EXECUTE_RESEARCH_RUN
-    )
+    return require_run_project_permission(request, run_id, WorkspacePermission.EXECUTE_RESEARCH_RUN)
 
 
 def require_run_read_permission(request: Request, run_id: UUID) -> AuthorizedRunScope:
