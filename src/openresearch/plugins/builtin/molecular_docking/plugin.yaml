@@ -1,0 +1,39 @@
+manifest_version: 1
+id: openresearch.molecular-docking
+name: Molecular Docking
+version: 0.1.0
+api_version: 1
+description: Approval-gated AutoDock Vina docking for prepared receptor and ligand PDBQT files.
+kind: research_capability
+core_compatibility: ">=0.2.0 <1.0.0"
+backend:
+  entrypoint: openresearch.plugins.builtin.molecular_docking.plugin:register
+frontend:
+  entrypoint: frontend/src/plugins/molecular-docking/index.ts
+  navigation:
+    label: Docking
+    icon: atom
+    slot: research.run.results
+capabilities:
+  - molecular_docking.vina.execute
+permissions:
+  - project.read
+  - project.artifact.write
+  - research_run.approve
+  - scientific_tool.execute
+dependencies: []
+configuration:
+  schema: openresearch.plugins.builtin.molecular_docking.config:DockingPluginConfig
+resources:
+  cpu_class: heavy
+  memory_mb: 4096
+  network: none
+  max_execution_seconds: 3600
+data_handling:
+  data_classes:
+    - receptor_pdbqt
+    - ligand_pdbqt
+    - docking_pose
+    - docking_log
+  external_destinations: []
+enabled_by_default: false

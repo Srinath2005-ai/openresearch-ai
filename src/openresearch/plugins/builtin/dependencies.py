@@ -9,6 +9,7 @@ from typing import cast
 
 from fastapi import HTTPException, Request
 
+from openresearch.contracts.docking import DockingRequest
 from openresearch.datasets.geo import GeoClient
 from openresearch.literature.pubmed import PubMedClient
 from openresearch.storage.artifacts import ArtifactWorkspace
@@ -37,6 +38,12 @@ def get_protein_client(request: Request) -> ProteinStructureClient:
 
 
 @dataclass(frozen=True, slots=True)
+class DockingServices:
+    execution_store: SQLiteExecutionStore
+    artifact_workspace: ArtifactWorkspace
+
+
+@dataclass(frozen=True, slots=True)
 class ReportServices:
     execution_store: SQLiteExecutionStore
     evidence_store: SQLiteEvidenceStore
@@ -47,5 +54,11 @@ def get_report_services(request: Request) -> ReportServices:
     return ReportServices(
         execution_store=cast(SQLiteExecutionStore, _required(request, "execution_store", SQLiteExecutionStore)),
         evidence_store=cast(SQLiteEvidenceStore, _required(request, "evidence_store", SQLiteEvidenceStore)),
+        artifact_workspace=cast(ArtifactWorkspace, _required(request, "artifact_workspace", ArtifactWorkspace)),
+    )
+
+def get_docking_services(request: Request):
+    return DockingServices(
+        execution_store=cast(SQLiteExecutionStore, _required(request, "execution_store", SQLiteExecutionStore)),
         artifact_workspace=cast(ArtifactWorkspace, _required(request, "artifact_workspace", ArtifactWorkspace)),
     )
