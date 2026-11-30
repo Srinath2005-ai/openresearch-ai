@@ -1,5 +1,6 @@
 """Namespaced report adapter that delegates scientific synthesis to the existing generator."""
 
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -16,8 +17,8 @@ router = APIRouter(tags=["plugin:report-generation"])
 @router.post("/runs/{run_id}/generate")
 def generate_report(
     run_id: UUID,
-    services: ReportServices = Depends(get_report_services),
-    authorized_run: AuthorizedRunScope = Depends(require_run_edit_permission),
+    services: Annotated[ReportServices, Depends(get_report_services)],
+    authorized_run: Annotated[AuthorizedRunScope, Depends(require_run_edit_permission)],
 ) -> dict:
     """Generate a traceable Markdown report and register it in the existing run workspace."""
     if authorized_run.run_id != run_id:

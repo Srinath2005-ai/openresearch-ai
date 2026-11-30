@@ -16,7 +16,7 @@ async def search_uniprot(
     gene_symbol: Annotated[str, Query(min_length=1, max_length=30)],
     organism_id: Annotated[int, Query(gt=0)] = 9606,
     limit: Annotated[int, Query(ge=1, le=25)] = 10,
-    client: ProteinStructureClient = Depends(get_protein_client),
+    client: Annotated[ProteinStructureClient, Depends(get_protein_client)],
 ) -> list[ProteinRecord]:
     """Resolve a gene symbol to candidate protein records; user review is required."""
     try:

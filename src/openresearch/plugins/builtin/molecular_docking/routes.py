@@ -28,8 +28,8 @@ async def execute_vina_docking(
     request_json: Annotated[str, Form()],
     receptor_file: Annotated[UploadFile, File()],
     ligand_file: Annotated[UploadFile, File()],
-    services: DockingServices = Depends(get_docking_services),
-    authorized_run: AuthorizedRunScope = Depends(require_run_execution_permission),
+    services: Annotated[DockingServices, Depends(get_docking_services)],
+    authorized_run: Annotated[AuthorizedRunScope, Depends(require_run_execution_permission)],
 ):
     """Execute Vina in the existing pinned, isolated Docker runtime after step approval."""
     if authorized_run.run_id != run_id:

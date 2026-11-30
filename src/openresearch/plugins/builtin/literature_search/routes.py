@@ -15,7 +15,7 @@ router = APIRouter(tags=["plugin:literature-search"])
 async def search_pubmed(
     query: Annotated[str, Query(min_length=3, max_length=500)],
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
-    client: PubMedClient = Depends(get_pubmed_client),
+    client: Annotated[PubMedClient, Depends(get_pubmed_client)],
 ) -> PubMedSearchResponse:
     """Return PubMed metadata candidates; no source is saved automatically."""
     try:

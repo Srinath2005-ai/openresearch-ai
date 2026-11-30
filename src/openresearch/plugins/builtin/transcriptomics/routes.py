@@ -15,7 +15,7 @@ router = APIRouter(tags=["plugin:transcriptomics"])
 async def search_geo(
     query: Annotated[str, Query(min_length=3, max_length=500)],
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
-    client: GeoClient = Depends(get_geo_client),
+    client: Annotated[GeoClient, Depends(get_geo_client)],
 ) -> GeoSearchResponse:
     """Return GEO Series metadata candidates, not a quality assessment."""
     try:
