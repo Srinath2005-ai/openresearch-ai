@@ -1205,7 +1205,7 @@ def create_app(
             research_id=run.research_id,
             limit=200,
         )
-        sources = app.state.evidence_store.list_sources(limit=500)
+        sources = app.state.evidence_store.list_sources_for_research(run.research_id, limit=500)
         events = app.state.execution_store.list_events(run_id)
         artifacts_before_report = app.state.execution_store.list_artifacts(run_id)
         markdown = build_research_report(
