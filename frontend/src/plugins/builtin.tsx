@@ -50,15 +50,15 @@ function TranscriptomicsContribution({ project }: PluginContributionProps) {
 
   const run = runs.find((item) => item.run_id === runId) ?? null;
   const approvedStep = (operation: string, selectedId: string) =>
-    run?.steps.find((step) =>
+    (run?.status === "approved" || run?.status === "running") ? run.steps.find((step) =>
       step.step_id === selectedId &&
       step.execution_operation === operation &&
       step.approval_status === "approved" &&
       step.status === "approved"
-    )?.step_id ?? "";
-  const geoSteps = run?.steps.filter((step) => step.execution_operation === "geo_series_matrix_download" && step.approval_status === "approved" && step.status === "approved") ?? [];
-  const deSteps = run?.steps.filter((step) => step.execution_operation === "differential_expression" && step.approval_status === "approved" && step.status === "approved") ?? [];
-  const pathwaySteps = run?.steps.filter((step) => step.execution_operation === "pathway_enrichment" && step.approval_status === "approved" && step.status === "approved") ?? [];
+    )?.step_id ?? "" : "";
+  const geoSteps = (run?.status === "approved" || run?.status === "running") ? run.steps.filter((step) => step.execution_operation === "geo_series_matrix_download" && step.approval_status === "approved" && step.status === "approved") : [];
+  const deSteps = (run?.status === "approved" || run?.status === "running") ? run.steps.filter((step) => step.execution_operation === "differential_expression" && step.approval_status === "approved" && step.status === "approved") : [];
+  const pathwaySteps = (run?.status === "approved" || run?.status === "running") ? run.steps.filter((step) => step.execution_operation === "pathway_enrichment" && step.approval_status === "approved" && step.status === "approved") : [];
 
   return (
     <section className="science-plugin">
