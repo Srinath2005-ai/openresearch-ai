@@ -6,6 +6,7 @@ import httpx
 
 from openresearch.agents.research_planner import ResearchPlanner
 from openresearch.api.app import create_app
+from tests.helpers import attach_test_identity
 
 
 class StubModel:
@@ -42,6 +43,7 @@ class StubModel:
 
 def request_api(app, method: str, path: str, payload: dict | None = None):
     """Make an in-process ASGI request without Starlette's deprecated TestClient."""
+    attach_test_identity(app)
 
     async def send_request():
         transport = httpx.ASGITransport(app=app)
