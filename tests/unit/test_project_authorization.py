@@ -51,9 +51,7 @@ def test_project_permission_rejects_another_workspace_even_with_known_project_id
         research_id: UUID,
         request: Request,
     ) -> AuthorizedProjectScope:
-        return require_project_permission(
-            request, research_id, WorkspacePermission.READ_PROJECT
-        )
+        return require_project_permission(request, research_id, WorkspacePermission.READ_PROJECT)
 
     @app.get("/projects/{research_id}")
     def read_project(
