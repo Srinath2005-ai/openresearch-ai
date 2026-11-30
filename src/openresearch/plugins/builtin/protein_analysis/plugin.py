@@ -4,7 +4,7 @@ from openresearch.plugins.api import PluginRegistrar
 
 from .routes import router
 
-PLUGIN_ID = "openresearch.protein_analysis"
+PLUGIN_ID = "openresearch.protein-analysis"
 
 def register(registrar: PluginRegistrar) -> None:
     if registrar.manifest.id != PLUGIN_ID:
@@ -20,7 +20,7 @@ from openresearch.plugins.api import PluginRegistrar
 
 from .routes import router
 
-PLUGIN_ID = "openresearch.protein_analysis"
+PLUGIN_ID = "openresearch.protein-analysis"
 
 def register(registrar: PluginRegistrar) -> None:
     if registrar.manifest.id != PLUGIN_ID:

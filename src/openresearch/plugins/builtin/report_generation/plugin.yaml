@@ -1,5 +1,5 @@
 manifest_version: 1
-id: openresearch.report_generation
+id: openresearch.report-generation
 name: Report Generation
 version: 0.1.0
 api_version: 1
