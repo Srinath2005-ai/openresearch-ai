@@ -49,3 +49,21 @@ export async function authenticatedFetch(
 
 
 globalThis.__openresearchAuthenticatedFetch = authenticatedFetch;
+
+
+/** Download a protected artifact without exposing the bearer token in a URL. */
+export async function downloadAuthenticatedFile(path: string, filename: string): Promise<void> {
+  const response = await authenticatedFetch(path);
+  if (!response.ok) {
+    throw new Error(`Artifact download failed (${response.status}).`);
+  }
+  const objectUrl = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = filename;
+  link.style.display = "none";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+}
