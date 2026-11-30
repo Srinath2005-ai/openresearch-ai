@@ -12,7 +12,7 @@ from openresearch.plugins.builtin.protein_analysis.plugin import register as reg
 from openresearch.plugins.builtin.report_generation.plugin import register as register_reports
 from openresearch.plugins.builtin.transcriptomics.plugin import register as register_transcriptomics
 from openresearch.plugins.registry import PluginRegistry
-from openresearch.plugins.security import require_authenticated_principal
+from openresearch.plugins.security import require_active_workspace, require_authenticated_principal
 
 BUILTIN_ENTRYPOINTS = {
     "openresearch.plugins.builtin.molecular_docking.plugin:register": register_docking,
@@ -24,17 +24,20 @@ BUILTIN_ENTRYPOINTS = {
 
 
 def install_builtin_plugins(app: FastAPI) -> PluginRegistry:
-    """Discover, validate and stage approved built-ins; mount behind fail-closed auth."""
+    """Discover, validate and stage approved built-ins behind auth and workspace RBAC."""
     registry = PluginRegistry(
         core_version=app.version,
-        route_dependencies=(Depends(require_authenticated_principal),),
+        route_dependencies=(
+            Depends(require_authenticated_principal),
+            Depends(require_active_workspace),
+        ),
     )
     builtin_directory = Path(__file__).resolve().parent / "builtin"
     registry.discover_directory(builtin_directory)
     registry.validate()
     registry.activate_all(BUILTIN_ENTRYPOINTS)
 
-    # The status API is protected by the same core authorization boundary.
+    # Status is authenticated; it exposes no project data and needs no workspace selection.
     app.include_router(
         create_plugin_status_router(
             registry,
