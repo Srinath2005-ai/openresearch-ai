@@ -425,7 +425,8 @@ def test_conversation_stream_returns_sse_and_persists_complete_reply(tmp_path) -
     assert history.json()[-1]["content"] == "The answer arrives in chunks."
 
 
-def test_plugin_report_contains_only_sources_linked_to_its_project(tmp_path) -> None:
+def test_plugin_report_contains_only_sources_linked_to_its_project(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("OPENRESEARCH_ENABLED_PLUGINS", "openresearch.report-generation")
     app = create_app(
         load_from_environment=False,
         database_path=tmp_path / "project-scoped-report.sqlite3",
