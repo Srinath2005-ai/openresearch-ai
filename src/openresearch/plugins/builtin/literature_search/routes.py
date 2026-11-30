@@ -4,11 +4,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from openresearch.literature.pubmed import PubMedClient
-from openresearch.plugins.builtin.dependencies import get_pubmed_client
-
 from openresearch.contracts.literature import PubMedAbstract, PubMedSearchResponse
-from openresearch.literature.pubmed import PubMedError
+from openresearch.literature.pubmed import PubMedClient, PubMedError
+from openresearch.plugins.builtin.dependencies import get_pubmed_client
 
 router = APIRouter(tags=["plugin:literature-search"])
 
@@ -33,9 +31,6 @@ async def fetch_pubmed_abstract(
     pmid: str, client: PubMedClient = Depends(get_pubmed_client)
 ) -> PubMedAbstract:
     """Return an abstract record; this endpoint does not retrieve full text."""
-    client = getattr(request.app.state, "pubmed_client", None)
-    if client is None:
-        raise HTTPException(status_code=503, detail="PubMed service is unavailable")
     try:
         return await client.fetch_abstract(pmid)
     except ValueError as exc:

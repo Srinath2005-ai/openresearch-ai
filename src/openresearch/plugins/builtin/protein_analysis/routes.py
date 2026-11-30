@@ -4,18 +4,15 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from openresearch.plugins.builtin.dependencies import get_protein_client
-from openresearch.structure.protein import ProteinStructureClient
-
 from openresearch.contracts.structure import ProteinRecord, StructurePrediction
-from openresearch.structure.protein import ProteinStructureError
+from openresearch.plugins.builtin.dependencies import get_protein_client
+from openresearch.structure.protein import ProteinStructureClient, ProteinStructureError
 
 router = APIRouter(tags=["plugin:protein-analysis"])
 
 
 @router.get("/uniprot/search", response_model=list[ProteinRecord])
 async def search_uniprot(
-    request: Request,
     gene_symbol: Annotated[str, Query(min_length=1, max_length=30)],
     organism_id: Annotated[int, Query(gt=0)] = 9606,
     limit: Annotated[int, Query(ge=1, le=25)] = 10,
