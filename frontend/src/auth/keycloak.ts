@@ -32,8 +32,10 @@ export async function authenticatedFetch(
     throw new Error("Sign in through the configured Keycloak realm to continue.");
   }
   await keycloak.updateToken(30);
+  const token = keycloak.token;
+  if (!token) throw new Error("Keycloak did not return an access token.");
   const headers = new Headers(init.headers);
-  headers.set("Authorization", `Bearer ${keycloak.token}`);
+  headers.set("Authorization", `Bearer ${token}`);
   return fetch(input, {
     ...init,
     headers,
