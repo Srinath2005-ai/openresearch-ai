@@ -61,7 +61,9 @@ def require_authenticated_principal(request: Request) -> AuthenticatedPrincipal:
     except KeycloakAuthenticationError as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
     except (IdentityConflictError, IdentityNotFoundError, ValueError) as exc:
-        raise HTTPException(status_code=403, detail="Identity provisioning is unavailable.") from exc
+        raise HTTPException(
+            status_code=403, detail="Identity provisioning is unavailable."
+        ) from exc
 
     request.state.authenticated_principal = principal
     return principal
@@ -72,7 +74,11 @@ def require_active_workspace(request: Request) -> UUID:
     principal = require_authenticated_principal(request)
     raw_workspace_id = request.headers.get("x-workspace-id", "").strip()
     if not raw_workspace_id:
-        active_ids = [item.workspace_id for item in principal.memberships if item.status.value == "active"]
+        active_ids = [
+            item.workspace_id
+            for item in principal.memberships
+            if item.status.value == "active"
+        ]
         if len(active_ids) != 1:
             raise HTTPException(
                 status_code=400,
