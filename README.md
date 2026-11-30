@@ -65,7 +65,7 @@ The current chat agent does not autonomously call scientific tools. The research
 - Docking requires prepared PDBQT files and a pinned Docker image. It is optional and must be scientifically justified.
 - The conversational agent is grounded in persisted case state but does not itself launch operations from free-form chat.
 - Voice is provider-configured and turn-based. It is not real-time streaming voice.
-- Local development identity is enabled only by explicit server configuration and loopback-only API enforcement. Workspace/project/run authorization interfaces remain in place; some legacy evidence/source and conversation resources still require complete object-level authorization migration. Do not treat the application as production multi-user ready.
+- Every `/api/` route requires an established principal. The local development identity is enabled only by explicit server configuration and loopback-only API enforcement. Conversation access, evidence amendments/reviews, reports, artifacts and research runs enforce project/workspace scope. Bibliographic source metadata remains a shared catalogue; external search endpoints are identity-gated but are not a substitute for project-specific research records. Do not treat the application as production multi-user ready.
 - No OSMR benchmark conclusion has been established by the existence of these software workflows. Scientific validity still requires actual runs, reviewed inputs, and independent interpretation.
 
 ## Development setup
