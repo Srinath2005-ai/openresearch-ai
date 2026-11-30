@@ -494,7 +494,9 @@ def test_plugin_report_contains_only_sources_linked_to_its_project(tmp_path) -> 
         {
             "research_id": research_a,
             "title": "Project A report run",
-            "request": {"question": "Investigate project A."},
+            "request": {
+                "question": "Investigate the OSMR pathway in a defined disease context."
+            },
             "plan": {
                 "summary": "A minimal report-scoping test plan.",
                 "steps": [
