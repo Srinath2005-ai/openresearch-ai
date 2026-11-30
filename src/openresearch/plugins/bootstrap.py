@@ -1,5 +1,6 @@
 """Core-owned bootstrap for trusted, statically allowlisted built-in plugins."""
 
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI
@@ -46,8 +47,13 @@ def install_builtin_plugins(app: FastAPI) -> PluginRegistry:
 
     app.state.plugin_registry = registry
 
-    async def startup_health_checks() -> None:
-        await registry.run_startup_health_checks()
+    previous_lifespan = app.router.lifespan_context
 
-    app.add_event_handler("startup", startup_health_checks)
+    @asynccontextmanager
+    async def plugin_lifespan(application: FastAPI):
+        async with previous_lifespan(application):
+            await registry.run_startup_health_checks()
+            yield
+
+    app.router.lifespan_context = plugin_lifespan
     return registry
