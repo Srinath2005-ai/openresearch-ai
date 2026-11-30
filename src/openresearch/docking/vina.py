@@ -153,11 +153,22 @@ class AutoDockVinaDockerExecutor:
         log_path = outputs / log_filename
         if not output_path.is_file() or output_path.stat().st_size == 0:
             raise DockingExecutionError("Vina completed without creating a non-empty pose file")
-        log_text = (
-            log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
-        )
+        if output_path.stat().st_size > 100 * 1024 * 1024:
+            raise DockingExecutionError("Vina pose output exceeded the 100 MB validation limit")
+        if not log_path.is_file() or log_path.stat().st_size == 0:
+            raise DockingExecutionError("Vina completed without creating a non-empty log file")
+        if log_path.stat().st_size > 10 * 1024 * 1024:
+            raise DockingExecutionError("Vina log exceeded the 10 MB validation limit")
+        pose_text = output_path.read_text(encoding="utf-8", errors="replace")
+        if not re.search(r"^(?:ATOM\s+|HETATM\s+)", pose_text, re.MULTILINE):
+            raise DockingExecutionError("Vina pose output contains no parseable atom records")
+        log_text = log_path.read_text(encoding="utf-8", errors="replace")
         match = _SCORE_PATTERN.search(log_text + "\n" + process.stdout)
-        best_score = float(match.group(1)) if match else None
+        if match is None:
+            raise DockingExecutionError(
+                "Vina completed but did not report a parseable best-pose score"
+            )
+        best_score = float(match.group(1))
         return DockingResult(
             receptor_filename=request.receptor_filename,
             ligand_filename=request.ligand_filename,

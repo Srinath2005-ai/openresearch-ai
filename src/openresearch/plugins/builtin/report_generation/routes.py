@@ -33,7 +33,7 @@ def generate_report(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     evidence = state.evidence_store.list_evidence(research_id=run.research_id, limit=200)
-    sources = state.evidence_store.list_sources(limit=500)
+    sources = state.evidence_store.list_sources_for_research(run.research_id, limit=500)
     events = state.execution_store.list_events(run_id)
     artifacts_before_report = state.execution_store.list_artifacts(run_id)
     markdown = build_research_report(
@@ -55,6 +55,11 @@ def generate_report(
             path=report_path,
             provenance={
                 "generator": "OpenResearch AI template report generator",
+                "research_id": str(run.research_id),
+                "run_id": str(run.run_id),
+                "input_evidence_ids": [str(item.evidence_id) for item in evidence],
+                "input_source_ids": [str(item.source_id) for item in sources],
+                "input_artifact_ids": [str(item.artifact_id) for item in artifacts_before_report],
                 "included_evidence_count": len(evidence),
                 "included_source_count": len(sources),
                 "included_event_count": len(events),

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { downloadAuthenticatedFile } from "../../auth/keycloak";
+import { downloadAuthenticatedFile } from "../../auth/client";
 import { generateReport, PluginApiError, type GeneratedReport } from "./api";
 import "./styles.css";
 

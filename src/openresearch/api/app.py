@@ -1,6 +1,7 @@
 """FastAPI application for research planning and the local evidence ledger."""
 
 import asyncio
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -8,7 +9,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from starlette.concurrency import run_in_threadpool
 
@@ -55,6 +56,7 @@ from openresearch.plugins.bootstrap import install_builtin_plugins
 from openresearch.plugins.security import (
     require_active_workspace,
     require_authenticated_principal,
+    require_project_permission,
     require_run_project_permission,
 )
 from openresearch.reports.generator import build_research_report
@@ -280,6 +282,41 @@ def create_app(
     identity_store = SQLiteIdentityStore(configured_path)
     app.state.identity_store = identity_store
     app.state.project_workspace_resolver = identity_store.resolve_project_workspace
+    app.state.dev_identity_enabled = (
+        load_from_environment
+        and os.getenv("OPENRESEARCH_DEV_IDENTITY_ENABLED", "").strip().lower() == "true"
+    )
+    app.state.dev_identity_name = (
+        os.getenv("OPENRESEARCH_DEV_IDENTITY_NAME", "Local development").strip()
+        or "Local development"
+    )
+
+    @app.middleware("http")
+    async def restrict_development_server_to_loopback(request: Request, call_next):
+        """Keep every API surface local while the shared development identity is enabled."""
+        if app.state.dev_identity_enabled:
+            client_host = request.client.host if request.client else ""
+            try:
+                is_loopback = ipaddress.ip_address(client_host).is_loopback
+            except ValueError:
+                is_loopback = False
+            if not is_loopback:
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "Local development mode accepts loopback clients only."},
+                )
+        return await call_next(request)
+
+    @app.middleware("http")
+    async def authenticate_api_requests(request: Request, call_next):
+        """Require an established principal for every API route except public health."""
+        if request.url.path.startswith("/api/"):
+            try:
+                require_authenticated_principal(request)
+            except HTTPException as exc:
+                return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+        return await call_next(request)
+
     try:
         app.state.keycloak_verifier = (
             KeycloakOIDCVerifier.from_env() if load_from_environment else None
@@ -306,9 +343,12 @@ def create_app(
     @app.post("/api/v1/research/plans", response_model=ResearchPlan)
     async def create_research_plan(
         request: ResearchRequest,
+        http_request: Request,
         research_id: Annotated[UUID | None, Query()] = None,
     ) -> ResearchPlan:
-        """Generate a plan using policy persisted on its research case."""
+        """Generate a plan using policy persisted on its authorized research case."""
+        if research_id is not None:
+            require_project_permission(http_request, research_id, WorkspacePermission.READ_PROJECT)
         active_planner: ResearchPlanner | None = app.state.planner
         if active_planner is None:
             raise HTTPException(
@@ -343,16 +383,9 @@ def create_app(
         )
         if case is None:
             raise HTTPException(status_code=404, detail="Research case does not exist")
-        workspace_id = app.state.project_workspace_resolver(request.research_id)
-        principal = require_authenticated_principal(http_request)
-        if workspace_id is None:
-            raise HTTPException(status_code=404, detail="Research project is not available.")
-        try:
-            require_workspace_permission(
-                principal, workspace_id, WorkspacePermission.CREATE_RESEARCH_RUN
-            )
-        except AuthorizationError as exc:
-            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        require_project_permission(
+            http_request, request.research_id, WorkspacePermission.CREATE_RESEARCH_RUN
+        )
         if case.question != request.request.question:
             raise HTTPException(
                 status_code=409,
@@ -420,23 +453,43 @@ def create_app(
         "/api/v1/conversations",
         status_code=201,
     )
-    def create_conversation(request: ConversationCreate):
-        if request.research_id is not None:
-            cases = app.state.evidence_store.list_cases(limit=200)
-            if not any(item.research_id == request.research_id for item in cases):
-                raise HTTPException(status_code=404, detail="Research case does not exist")
+    def create_conversation(request: ConversationCreate, http_request: Request):
+        if request.research_id is None:
+            raise HTTPException(
+                status_code=422,
+                detail="Conversations must be attached to an explicit research project.",
+            )
+        require_project_permission(
+            http_request, request.research_id, WorkspacePermission.EDIT_PROJECT
+        )
         return app.state.execution_store.create_conversation(request)
 
     @app.get("/api/v1/conversations")
-    def list_conversations(limit: int = Query(default=100, ge=1, le=200)):
-        return app.state.execution_store.list_conversations(limit=limit)
+    def list_conversations(
+        http_request: Request,
+        limit: int = Query(default=100, ge=1, le=200),
+    ):
+        workspace_id = require_active_workspace(http_request)
+        return [
+            item
+            for item in app.state.execution_store.list_conversations(limit=limit)
+            if item.research_id is not None
+            and app.state.project_workspace_resolver(item.research_id) == workspace_id
+        ]
 
     @app.get("/api/v1/conversations/{conversation_id}/messages")
     def list_conversation_messages(
         conversation_id: UUID,
+        http_request: Request,
         limit: int = Query(default=100, ge=1, le=200),
     ):
         try:
+            conversation = app.state.execution_store.get_conversation(conversation_id)
+            if conversation.research_id is None:
+                raise HTTPException(status_code=404, detail="Conversation project is unavailable.")
+            require_project_permission(
+                http_request, conversation.research_id, WorkspacePermission.READ_PROJECT
+            )
             return app.state.execution_store.list_messages(conversation_id, limit=limit)
         except WorkflowNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -445,6 +498,7 @@ def create_app(
     async def send_conversation_message(
         conversation_id: UUID,
         request: ConversationMessageInput,
+        http_request: Request,
     ):
         if app.state.conversation_agent is None:
             raise HTTPException(
@@ -453,6 +507,11 @@ def create_app(
             )
         try:
             conversation = app.state.execution_store.get_conversation(conversation_id)
+            if conversation.research_id is None:
+                raise HTTPException(status_code=404, detail="Conversation project is unavailable.")
+            require_project_permission(
+                http_request, conversation.research_id, WorkspacePermission.EDIT_PROJECT
+            )
             app.state.execution_store.add_message(
                 conversation_id,
                 "user",
@@ -489,6 +548,7 @@ def create_app(
     async def stream_conversation_message(
         conversation_id: UUID,
         request: ConversationMessageInput,
+        http_request: Request,
     ):
         """Stream assistant deltas as Server-Sent Events and persist only complete replies."""
         if app.state.conversation_agent is None:
@@ -500,6 +560,11 @@ def create_app(
             )
         try:
             conversation = app.state.execution_store.get_conversation(conversation_id)
+            if conversation.research_id is None:
+                raise HTTPException(status_code=404, detail="Conversation project is unavailable.")
+            require_project_permission(
+                http_request, conversation.research_id, WorkspacePermission.EDIT_PROJECT
+            )
             app.state.execution_store.add_message(
                 conversation_id,
                 "user",
@@ -555,6 +620,7 @@ def create_app(
 
     @app.post("/api/v1/voice/transcriptions")
     async def transcribe_voice(request: Request):
+        require_active_workspace(request)
         if app.state.voice_service is None:
             raise HTTPException(
                 status_code=503,
@@ -579,7 +645,8 @@ def create_app(
             raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     @app.post("/api/v1/voice/speech")
-    async def synthesize_voice(request: SpeechRequest):
+    async def synthesize_voice(request: SpeechRequest, http_request: Request):
+        require_active_workspace(http_request)
         if app.state.voice_service is None:
             raise HTTPException(status_code=503, detail="Voice output is not configured")
         try:
@@ -1138,7 +1205,7 @@ def create_app(
             research_id=run.research_id,
             limit=200,
         )
-        sources = app.state.evidence_store.list_sources(limit=500)
+        sources = app.state.evidence_store.list_sources_for_research(run.research_id, limit=500)
         events = app.state.execution_store.list_events(run_id)
         artifacts_before_report = app.state.execution_store.list_artifacts(run_id)
         markdown = build_research_report(
@@ -1257,8 +1324,9 @@ def create_app(
         response_model=SourceRecord,
         status_code=201,
     )
-    def create_source(request: SourceInput) -> SourceRecord:
-        """Register bibliographic metadata; no external retrieval is performed."""
+    def create_source(request: SourceInput, http_request: Request) -> SourceRecord:
+        """Register bibliographic metadata for the authenticated local workspace."""
+        require_active_workspace(http_request)
         try:
             return app.state.evidence_store.add_source(request)
         except DuplicateSourceError as exc:
@@ -1269,18 +1337,38 @@ def create_app(
         response_model=list[SourceRecord],
     )
     def list_sources(
+        http_request: Request,
+        research_id: UUID | None = None,
         limit: int = Query(default=100, ge=1, le=200),
     ) -> list[SourceRecord]:
-        """List registered sources."""
-        return app.state.evidence_store.list_sources(limit=limit)
+        """List sources linked to projects visible in the active workspace."""
+        if research_id is not None:
+            require_project_permission(http_request, research_id, WorkspacePermission.READ_PROJECT)
+            return app.state.evidence_store.list_sources_for_research(research_id, limit=limit)
+        workspace_id = require_active_workspace(http_request)
+        cases = [
+            item
+            for item in app.state.evidence_store.list_cases(limit=200)
+            if app.state.project_workspace_resolver(item.research_id) == workspace_id
+        ]
+        by_id = {}
+        for case in cases:
+            for source in app.state.evidence_store.list_sources_for_research(
+                case.research_id, limit=limit
+            ):
+                by_id[source.source_id] = source
+        return sorted(by_id.values(), key=lambda item: item.created_at, reverse=True)[:limit]
 
     @app.post(
         "/api/v1/research/evidence",
         response_model=EvidenceRecord,
         status_code=201,
     )
-    def create_evidence(request: EvidenceInput) -> EvidenceRecord:
-        """Create a paraphrased evidence claim linked to one case and one source."""
+    def create_evidence(request: EvidenceInput, http_request: Request) -> EvidenceRecord:
+        """Create a paraphrased evidence claim only inside an authorized project."""
+        require_project_permission(
+            http_request, request.research_id, WorkspacePermission.EDIT_PROJECT
+        )
         try:
             return app.state.evidence_store.add_evidence(request)
         except ResearchCaseNotFoundError as exc:
@@ -1293,18 +1381,38 @@ def create_app(
         response_model=list[EvidenceRecord],
     )
     def list_evidence(
+        http_request: Request,
         research_id: UUID | None = None,
         source_id: UUID | None = None,
         review_status: ReviewStatus | None = None,
         limit: int = Query(default=100, ge=1, le=200),
     ) -> list[EvidenceRecord]:
-        """List evidence records with optional research-case/source/status filters."""
-        return app.state.evidence_store.list_evidence(
-            research_id=research_id,
-            source_id=source_id,
-            review_status=review_status,
-            limit=limit,
-        )
+        """List evidence only from projects visible in the active workspace."""
+        if research_id is not None:
+            require_project_permission(http_request, research_id, WorkspacePermission.READ_PROJECT)
+            return app.state.evidence_store.list_evidence(
+                research_id=research_id,
+                source_id=source_id,
+                review_status=review_status,
+                limit=limit,
+            )
+        workspace_id = require_active_workspace(http_request)
+        visible_cases = [
+            item
+            for item in app.state.evidence_store.list_cases(limit=200)
+            if app.state.project_workspace_resolver(item.research_id) == workspace_id
+        ]
+        records = []
+        for case in visible_cases:
+            records.extend(
+                app.state.evidence_store.list_evidence(
+                    research_id=case.research_id,
+                    source_id=source_id,
+                    review_status=review_status,
+                    limit=limit,
+                )
+            )
+        return sorted(records, key=lambda item: item.created_at, reverse=True)[:limit]
 
     @app.patch(
         "/api/v1/research/evidence/{evidence_id}/classification",
@@ -1313,8 +1421,15 @@ def create_app(
     def amend_evidence_classification(
         evidence_id: UUID,
         request: EvidenceClassificationAmendmentRequest,
+        http_request: Request,
     ) -> EvidenceRecord:
-        """Correct classification on an unreviewed claim with an audit record."""
+        """Correct classification only for evidence in an authorized project."""
+        existing = app.state.evidence_store.get_evidence(evidence_id)
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Evidence record does not exist.")
+        require_project_permission(
+            http_request, existing.research_id, WorkspacePermission.EDIT_PROJECT
+        )
         try:
             return app.state.evidence_store.amend_evidence_classification(
                 evidence_id,
@@ -1330,13 +1445,14 @@ def create_app(
     @app.get(
         "/api/v1/research/evidence/{evidence_id}/classification-amendments",
     )
-    def list_evidence_classification_amendments(evidence_id: UUID):
-        """Return the append-only history of claim-classification corrections."""
-        if app.state.evidence_store.get_evidence(evidence_id) is None:
-            raise HTTPException(
-                status_code=404,
-                detail=f"Evidence {evidence_id} does not exist",
-            )
+    def list_evidence_classification_amendments(evidence_id: UUID, http_request: Request):
+        """Return amendment history only to members of the owning project."""
+        existing = app.state.evidence_store.get_evidence(evidence_id)
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Evidence record does not exist.")
+        require_project_permission(
+            http_request, existing.research_id, WorkspacePermission.READ_PROJECT
+        )
         return app.state.evidence_store.list_classification_amendments(evidence_id)
 
     @app.post(
@@ -1346,8 +1462,15 @@ def create_app(
     def review_evidence(
         evidence_id: UUID,
         request: EvidenceReviewRequest,
+        http_request: Request,
     ) -> EvidenceRecord:
-        """Record a review decision and append it to the review history."""
+        """Record a review decision only inside the owning project."""
+        existing = app.state.evidence_store.get_evidence(evidence_id)
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Evidence record does not exist.")
+        require_project_permission(
+            http_request, existing.research_id, WorkspacePermission.EDIT_PROJECT
+        )
         try:
             return app.state.evidence_store.review_evidence(evidence_id, request)
         except EvidenceNotFoundError as exc:
@@ -1357,13 +1480,16 @@ def create_app(
         "/api/v1/research/evidence/{evidence_id}/reviews",
         response_model=list[EvidenceReviewEvent],
     )
-    def list_evidence_reviews(evidence_id: UUID) -> list[EvidenceReviewEvent]:
-        """Return the append-only review event history for one evidence record."""
-        if app.state.evidence_store.get_evidence(evidence_id) is None:
-            raise HTTPException(
-                status_code=404,
-                detail=f"Evidence {evidence_id} does not exist",
-            )
+    def list_evidence_reviews(
+        evidence_id: UUID, http_request: Request
+    ) -> list[EvidenceReviewEvent]:
+        """Return review history only to members of the owning project."""
+        existing = app.state.evidence_store.get_evidence(evidence_id)
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Evidence record does not exist.")
+        require_project_permission(
+            http_request, existing.research_id, WorkspacePermission.READ_PROJECT
+        )
         return app.state.evidence_store.list_review_events(evidence_id)
 
     return app

@@ -1,9 +1,12 @@
 """Core authentication and project/workspace authorization dependencies.
 
-Keycloak access tokens are verified by the core before a principal is provisioned.
+Local development identity is provisioned only from server configuration and loopback
+requests. External OIDC adapters must verify tokens before provisioning a principal.
 No request-supplied identity header or body field is accepted as authentication.
 """
 
+import ipaddress
+import os
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -31,14 +34,80 @@ class AuthorizedRunScope:
     principal: AuthenticatedPrincipal
 
 
+@dataclass(frozen=True, slots=True)
+class AuthorizedProjectScope:
+    research_id: UUID
+    workspace_id: UUID
+    principal: AuthenticatedPrincipal
+
+
+def require_project_permission(
+    request: Request,
+    research_id: UUID,
+    permission: WorkspacePermission,
+) -> AuthorizedProjectScope:
+    """Resolve project -> workspace and enforce the requested permission."""
+    principal = require_authenticated_principal(request)
+    resolver = getattr(request.app.state, "project_workspace_resolver", None)
+    if not callable(resolver):
+        raise HTTPException(
+            status_code=503,
+            detail="Project-to-workspace authorization mapping is not configured.",
+        )
+    workspace_id = resolver(research_id)
+    if not isinstance(workspace_id, UUID):
+        raise HTTPException(status_code=404, detail="Research project is not available.")
+    selected_workspace = request.headers.get("x-workspace-id", "").strip()
+    if selected_workspace and selected_workspace != str(workspace_id):
+        raise HTTPException(
+            status_code=403,
+            detail="The project is outside the selected workspace.",
+        )
+    try:
+        require_workspace_permission(principal, workspace_id, permission)
+    except AuthorizationError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    return AuthorizedProjectScope(
+        research_id=research_id,
+        workspace_id=workspace_id,
+        principal=principal,
+    )
+
+
 def require_authenticated_principal(request: Request) -> AuthenticatedPrincipal:
-    """Verify a Keycloak bearer token and load its persisted workspace memberships."""
+    """Resolve a configured loopback-only dev identity or a verified OIDC principal."""
     cached = getattr(request.state, "authenticated_principal", None)
     if isinstance(cached, AuthenticatedPrincipal):
         return cached
 
     verifier = getattr(request.app.state, "keycloak_verifier", None)
     identity_store = getattr(request.app.state, "identity_store", None)
+    if getattr(request.app.state, "dev_identity_enabled", False):
+        client_host = request.client.host if request.client else ""
+        try:
+            is_loopback = ipaddress.ip_address(client_host).is_loopback
+        except ValueError:
+            is_loopback = False
+        if not is_loopback:
+            raise HTTPException(
+                status_code=403,
+                detail="The configured development identity is available only to loopback clients.",
+            )
+        if identity_store is None:
+            raise HTTPException(status_code=503, detail="Local identity storage is unavailable.")
+        try:
+            subject = os.getenv("OPENRESEARCH_DEV_IDENTITY_SUBJECT", "local-development-user")
+            user, _workspace = identity_store.provision_local_development_identity(
+                subject=subject,
+                display_name=getattr(request.app.state, "dev_identity_name", "Local development"),
+            )
+            principal = identity_store.load_principal(user.user_id)
+        except (IdentityConflictError, IdentityNotFoundError, ValueError) as exc:
+            raise HTTPException(
+                status_code=503, detail="Local development identity could not be provisioned."
+            ) from exc
+        request.state.authenticated_principal = principal
+        return principal
     if not isinstance(verifier, KeycloakOIDCVerifier) or identity_store is None:
         raise HTTPException(
             status_code=503,
@@ -105,7 +174,6 @@ def require_run_project_permission(
     permission: WorkspacePermission,
 ) -> AuthorizedRunScope:
     """Resolve run -> project -> workspace, then enforce the requested RBAC permission."""
-    principal = require_authenticated_principal(request)
     store = getattr(request.app.state, "execution_store", None)
     if store is None:
         raise HTTPException(status_code=503, detail="Research execution storage is unavailable.")
@@ -114,24 +182,13 @@ def require_run_project_permission(
     except WorkflowNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Research run does not exist.") from exc
 
-    resolver = getattr(request.app.state, "project_workspace_resolver", None)
-    if not callable(resolver):
-        raise HTTPException(
-            status_code=503,
-            detail="Project-to-workspace authorization mapping is not configured.",
-        )
-    workspace_id = resolver(run.research_id)
-    if not isinstance(workspace_id, UUID):
-        raise HTTPException(status_code=404, detail="Research project is not available.")
-    try:
-        require_workspace_permission(principal, workspace_id, permission)
-    except AuthorizationError as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    project_scope = require_project_permission(request, run.research_id, permission)
+    workspace_id = project_scope.workspace_id
     return AuthorizedRunScope(
         run_id=run.run_id,
         research_id=run.research_id,
         workspace_id=workspace_id,
-        principal=principal,
+        principal=project_scope.principal,
     )
 
 

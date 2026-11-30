@@ -2,7 +2,7 @@
 
 from pathlib import Path
 from typing import Annotated
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from starlette.concurrency import run_in_threadpool
@@ -94,7 +94,7 @@ async def execute_vina_docking(
             path=ligand_path,
             provenance={"role": "ligand", "format": "PDBQT"},
         )
-        output_dir = workspace.step_outputs_directory(run_id, step_id)
+        output_dir = workspace.step_outputs_directory(run_id, step_id) / f"attempt-{uuid4().hex}"
         result = await run_in_threadpool(
             executor.run,
             docking_request,
@@ -158,3 +158,6 @@ async def execute_vina_docking(
     except Exception as exc:
         store.fail_step(run_id, step_id, str(exc))
         raise HTTPException(status_code=500, detail="Docking execution failed") from exc
+    finally:
+        await receptor_file.close()
+        await ligand_file.close()

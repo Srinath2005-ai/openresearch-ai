@@ -168,6 +168,35 @@ class SQLiteIdentityStore:
         self,
         identity: VerifiedExternalIdentity,
     ) -> tuple[UserRecord, WorkspaceRecord]:
+        """Provision an identity only after a trusted external adapter verifies it."""
+        return self._provision_identity(
+            issuer=str(identity.issuer),
+            subject=identity.subject,
+            display_name=identity.display_name,
+        )
+
+    def provision_local_development_identity(
+        self,
+        *,
+        subject: str,
+        display_name: str = "Local development",
+    ) -> tuple[UserRecord, WorkspaceRecord]:
+        """Provision the configured local identity; never derive it from a request."""
+        if not subject.strip() or len(subject) > 255:
+            raise ValueError("Local development subject must contain 1 to 255 characters.")
+        return self._provision_identity(
+            issuer="http://localhost/openresearch-local-development",
+            subject=subject.strip(),
+            display_name=display_name.strip()[:200] or "Local development",
+        )
+
+    def _provision_identity(
+        self,
+        *,
+        issuer: str,
+        subject: str,
+        display_name: str | None,
+    ) -> tuple[UserRecord, WorkspaceRecord]:
         """Create/update a user and ensure their personal workspace exists.
 
         Call only after an authentication adapter validates the external identity.
@@ -175,12 +204,11 @@ class SQLiteIdentityStore:
         personal workspace.
         """
         now = _utc_now()
-        issuer = str(identity.issuer)
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
                 "SELECT * FROM identity_users WHERE issuer = ? AND subject = ?",
-                (issuer, identity.subject),
+                (issuer, subject),
             ).fetchone()
 
             if row is None:
@@ -194,8 +222,8 @@ class SQLiteIdentityStore:
                     (
                         str(user_id),
                         issuer,
-                        identity.subject,
-                        identity.display_name,
+                        subject,
+                        display_name,
                         now.isoformat(),
                         now.isoformat(),
                     ),
@@ -207,7 +235,7 @@ class SQLiteIdentityStore:
                     UPDATE identity_users SET display_name = ?, updated_at = ?
                     WHERE user_id = ?
                     """,
-                    (identity.display_name, now.isoformat(), str(user_id)),
+                    (display_name, now.isoformat(), str(user_id)),
                 )
 
             workspace_row = connection.execute(
@@ -220,9 +248,7 @@ class SQLiteIdentityStore:
             if workspace_row is None:
                 workspace_id = uuid4()
                 workspace_name = (
-                    f"{identity.display_name}'s workspace"
-                    if identity.display_name
-                    else "Personal workspace"
+                    f"{display_name}'s workspace" if display_name else "Personal workspace"
                 )
                 connection.execute(
                     """

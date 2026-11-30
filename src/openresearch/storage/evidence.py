@@ -313,6 +313,22 @@ class SQLiteEvidenceStore:
             ).fetchall()
         return [self._source_from_row(row) for row in rows]
 
+    def list_sources_for_research(self, research_id: UUID, limit: int = 500) -> list[SourceRecord]:
+        """Return only sources cited by evidence attached to the requested research case."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT DISTINCT s.*
+                FROM sources AS s
+                JOIN evidence AS e ON e.source_id = s.source_id
+                WHERE e.research_id = ?
+                ORDER BY s.created_at DESC, s.source_id
+                LIMIT ?
+                """,
+                (str(research_id), limit),
+            ).fetchall()
+        return [self._source_from_row(row) for row in rows]
+
     def add_evidence(self, evidence: EvidenceInput) -> EvidenceRecord:
         """Create a claim record linked to an existing source and research case."""
         record = EvidenceRecord(
