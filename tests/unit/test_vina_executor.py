@@ -100,9 +100,7 @@ def test_rejects_vina_output_without_atom_records(tmp_path, monkeypatch) -> None
     executor, input_dir, output_dir = make_executor_and_dirs(tmp_path)
 
     def fake_run(arguments, **kwargs):
-        (output_dir / "docked_poses.pdbqt").write_text(
-            "MODEL 1\\nENDMDL\\n", encoding="utf-8"
-        )
+        (output_dir / "docked_poses.pdbqt").write_text("MODEL 1\\nENDMDL\\n", encoding="utf-8")
         (output_dir / "vina.log").write_text(
             "  1       -7.6      0.0      0.0\\n", encoding="utf-8"
         )
