@@ -316,6 +316,7 @@ def create_app(
             except HTTPException as exc:
                 return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
         return await call_next(request)
+
     try:
         app.state.keycloak_verifier = (
             KeycloakOIDCVerifier.from_env() if load_from_environment else None
@@ -1356,9 +1357,7 @@ def create_app(
                 case.research_id, limit=limit
             ):
                 by_id[source.source_id] = source
-        return sorted(
-            by_id.values(), key=lambda item: item.created_at, reverse=True
-        )[:limit]
+        return sorted(by_id.values(), key=lambda item: item.created_at, reverse=True)[:limit]
 
     @app.post(
         "/api/v1/research/evidence",
