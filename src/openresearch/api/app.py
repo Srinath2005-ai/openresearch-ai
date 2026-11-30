@@ -286,9 +286,10 @@ def create_app(
         load_from_environment
         and os.getenv("OPENRESEARCH_DEV_IDENTITY_ENABLED", "").strip().lower() == "true"
     )
-    app.state.dev_identity_name = os.getenv(
-        "OPENRESEARCH_DEV_IDENTITY_NAME", "Local development"
-    ).strip() or "Local development"
+    app.state.dev_identity_name = (
+        os.getenv("OPENRESEARCH_DEV_IDENTITY_NAME", "Local development").strip()
+        or "Local development"
+    )
 
     @app.middleware("http")
     async def restrict_development_server_to_loopback(request: Request, call_next):
@@ -346,9 +347,7 @@ def create_app(
     ) -> ResearchPlan:
         """Generate a plan using policy persisted on its authorized research case."""
         if research_id is not None:
-            require_project_permission(
-                http_request, research_id, WorkspacePermission.READ_PROJECT
-            )
+            require_project_permission(http_request, research_id, WorkspacePermission.READ_PROJECT)
         active_planner: ResearchPlanner | None = app.state.planner
         if active_planner is None:
             raise HTTPException(
@@ -1343,12 +1342,8 @@ def create_app(
     ) -> list[SourceRecord]:
         """List sources linked to projects visible in the active workspace."""
         if research_id is not None:
-            require_project_permission(
-                http_request, research_id, WorkspacePermission.READ_PROJECT
-            )
-            return app.state.evidence_store.list_sources_for_research(
-                research_id, limit=limit
-            )
+            require_project_permission(http_request, research_id, WorkspacePermission.READ_PROJECT)
+            return app.state.evidence_store.list_sources_for_research(research_id, limit=limit)
         workspace_id = require_active_workspace(http_request)
         cases = [
             item
