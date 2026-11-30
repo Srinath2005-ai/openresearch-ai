@@ -1,9 +1,9 @@
-"""Core plugin authentication and project authorization dependencies.
-
+"""Core plugin authentication and project authorization dependencies. 
 A trusted OIDC/session adapter must set request.state.authenticated_principal after
 validating the external identity. Research-case to workspace resolution must be
 provided by the core data layer. Missing either integration fails closed.
 """
+
 from dataclasses import dataclass
 from uuid import UUID
 
