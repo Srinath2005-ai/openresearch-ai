@@ -48,7 +48,9 @@ export default function TranscriptomicsPlugin({
   const [unavailable, setUnavailable] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const hasRunContext = Boolean(runId && geoDownloadStepId);
+  const hasGeoDownloadContext = Boolean(runId && geoDownloadStepId);
+  const hasDeContext = Boolean(runId && differentialExpressionStepId);
+  const hasPathwayContext = Boolean(runId && pathwayEnrichmentStepId);
 
   async function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -180,7 +182,7 @@ export default function TranscriptomicsPlugin({
         <span className="science-plugin__source">NCBI GEO</span>
       </header>
 
-      {!hasRunContext && (
+      {!hasGeoDownloadContext && (
         <div className="science-plugin__notice">
           <strong>Research run context required for execution</strong>
           <span>Discovery is available now. Downloads and analyses require the host to supply an approved run and matching step ID.</span>
@@ -209,7 +211,7 @@ export default function TranscriptomicsPlugin({
               <div className="science-plugin__actions">
                 <a href={dataset.record_url} target="_blank" rel="noreferrer">GEO record ↗</a>
                 <button type="button" className="science-plugin__button-secondary" onClick={() => setSelected(dataset)}>Select</button>
-                <button type="button" disabled={!hasRunContext || busy === "download"} onClick={() => void handleDownload(dataset)}>Download matrix</button>
+                <button type="button" disabled={!hasGeoDownloadContext || busy === "download"} onClick={() => void handleDownload(dataset)}>Download matrix</button>
               </div>
             </article>
           ))}
@@ -256,7 +258,7 @@ export default function TranscriptomicsPlugin({
             <label>Reference level<input value={referenceLevel} onChange={(event) => setReferenceLevel(event.target.value)} /></label>
           </div>
           <label>Adjusted p-value threshold<input type="number" min="0.0001" max="0.9999" step="0.01" value={alpha} onChange={(event) => setAlpha(event.target.value)} /></label>
-          <button type="submit" disabled={!hasRunContext || !countsFile || !metadataFile || busy !== null}>
+          <button type="submit" disabled={!hasDeContext || !countsFile || !metadataFile || busy !== null}>
             {busy === "differential-expression" ? "Running…" : "Run differential expression"}
           </button>
           <small>Requires raw non-negative integer counts and exact sample-ID matching. Processed GEO values are not automatically valid DESeq2 inputs.</small>
@@ -271,7 +273,7 @@ export default function TranscriptomicsPlugin({
             <input type="checkbox" checked={externalApproved} onChange={(event) => setExternalApproved(event.target.checked)} />
             I approve sending these gene identifiers to the external Enrichr service.
           </label>
-          <button type="submit" disabled={!hasRunContext || !externalApproved || genesText.trim().length === 0 || busy !== null}>
+          <button type="submit" disabled={!hasPathwayContext || !externalApproved || genesText.trim().length === 0 || busy !== null}>
             {busy === "pathways" ? "Submitting…" : "Run pathway enrichment"}
           </button>
           <small>External transfer is explicit. Enrichment is not proof of pathway activation or causal mechanism.</small>
