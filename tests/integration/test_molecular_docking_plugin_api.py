@@ -8,6 +8,7 @@ import httpx
 from openresearch.api.app import create_app
 from openresearch.contracts.docking import DockingResult
 from openresearch.contracts.identity import VerifiedExternalIdentity
+from openresearch.storage.artifacts import ArtifactWorkspace
 
 
 def attach_test_identity(app) -> None:
@@ -83,7 +84,7 @@ def test_docking_plugin_requires_approval_and_registers_provenance(
     app = create_app(
         load_from_environment=False,
         database_path=tmp_path / "docking-plugin.sqlite3",
-        artifact_workspace=None,
+        artifact_workspace=ArtifactWorkspace(tmp_path / "artifacts"),
     )
     case = request_api(
         app,
