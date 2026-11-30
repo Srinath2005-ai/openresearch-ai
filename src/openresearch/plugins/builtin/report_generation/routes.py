@@ -33,7 +33,7 @@ def generate_report(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     evidence = state.evidence_store.list_evidence(research_id=run.research_id, limit=200)
-    sources = state.evidence_store.list_sources(limit=500)
+    sources = state.evidence_store.list_sources_for_research(run.research_id, limit=500)
     events = state.execution_store.list_events(run_id)
     artifacts_before_report = state.execution_store.list_artifacts(run_id)
     markdown = build_research_report(
