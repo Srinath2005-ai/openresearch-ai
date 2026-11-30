@@ -52,9 +52,7 @@ def test_provisioning_creates_user_and_personal_workspace(identity_store):
 
 
 def test_identity_provisioning_is_idempotent(identity_store):
-    first_user, first_workspace = identity_store.provision_verified_identity(
-        verified_identity()
-    )
+    first_user, first_workspace = identity_store.provision_verified_identity(verified_identity())
     second_user, second_workspace = identity_store.provision_verified_identity(
         verified_identity(display_name="Updated Name")
     )

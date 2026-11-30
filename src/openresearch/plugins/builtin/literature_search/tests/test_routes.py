@@ -57,9 +57,7 @@ def test_pubmed_abstract_route_is_explicitly_not_full_text() -> None:
     app.include_router(router, prefix="/api/v1/plugins/openresearch.literature_search")
     app.state.pubmed_client = FakePubMedClient()
 
-    response = TestClient(app).get(
-        "/api/v1/plugins/openresearch.literature_search/12345/abstract"
-    )
+    response = TestClient(app).get("/api/v1/plugins/openresearch.literature_search/12345/abstract")
 
     assert response.status_code == 200
     assert "not full text" in response.json()["access_note"].lower()
