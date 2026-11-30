@@ -31,7 +31,9 @@ def test_research_project_workspace_mapping_is_persisted_and_immutable(tmp_path)
         )
     )
     with pytest.raises(IdentityConflictError):
-        store.assign_project_workspace(research_id, other_workspace.workspace_id, other_user.user_id)
+        store.assign_project_workspace(
+            research_id, other_workspace.workspace_id, other_user.user_id
+        )
 
 
 def test_unmapped_legacy_project_has_no_workspace(tmp_path):
