@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { artifactDownloadUrl, generateReport, PluginApiError, type GeneratedReport } from "./api";
+import { downloadAuthenticatedFile } from "../../auth/keycloak";
+import { generateReport, PluginApiError, type GeneratedReport } from "./api";
 import "./styles.css";
 
 export interface ReportGenerationPluginProps {
@@ -73,9 +74,17 @@ export default function ReportGenerationPlugin({ researchId, runId = null }: Rep
               <small>SHA-256: {result.artifact.sha256}</small>
               <small>Created: {new Date(result.artifact.created_at).toLocaleString()}</small>
             </div>
-            <a href={artifactDownloadUrl(result.artifact.run_id, result.artifact.artifact_id)} download>
+            <button
+              type="button"
+              onClick={() => void downloadAuthenticatedFile(
+                `/api/v1/research/runs/${encodeURIComponent(result.artifact.run_id)}/artifacts/${encodeURIComponent(result.artifact.artifact_id)}/download`,
+                result.artifact.name,
+              ).catch((reason: unknown) => {
+                setError(reason instanceof Error ? reason.message : "Artifact download failed.");
+              })}
+            >
               Download Markdown
-            </a>
+            </button>
           </div>
           <div className="science-plugin__preview-heading"><strong>Markdown report preview</strong><span>Generated from saved records</span></div>
           <pre className="science-plugin__preview">{result.report}</pre>
