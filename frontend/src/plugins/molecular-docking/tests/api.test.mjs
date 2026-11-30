@@ -65,7 +65,7 @@ test("execution sends the exact multipart field names expected by the Vina endpo
       },
     },
   );
-  assert.ok(seenUrl.endsWith("/run-1/steps/step-1/docking/vina"));
+  assert.ok(seenUrl.endsWith("/api/v1/plugins/openresearch.molecular-docking/runs/run-1/steps/step-1/vina"));
   assert.ok(form instanceof FormData);
   assert.equal(form.get("request_json") !== null, true);
   assert.equal(form.get("receptor_file") !== null, true);
