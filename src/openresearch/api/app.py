@@ -51,9 +51,13 @@ from openresearch.omics.pathways import (
     run_enrichr,
 )
 from openresearch.plugins.bootstrap import install_builtin_plugins
-from openresearch.plugins.security import require_active_workspace, require_authenticated_principal
-from openresearch.security.authorization import AuthorizationError, require_workspace_permission
 from openresearch.contracts.identity import WorkspacePermission
+from openresearch.plugins.security import (
+    require_active_workspace,
+    require_authenticated_principal,
+    require_run_project_permission,
+)
+from openresearch.security.authorization import AuthorizationError, require_workspace_permission
 from openresearch.reports.generator import build_research_report
 from openresearch.storage.artifacts import ArtifactStorageError, ArtifactWorkspace
 from openresearch.storage.evidence import (
@@ -325,8 +329,8 @@ def create_app(
         status_code=201,
         response_model=ResearchRunRecord,
     )
-    def create_research_run(request: ResearchRunInput):
-        """Save a proposed plan as an auditable run with approval states."""
+    def create_research_run(request: ResearchRunInput, http_request: Request):
+        """Save a proposed plan as an auditable run inside its owning workspace."""
         cases = app.state.evidence_store.list_cases(limit=200)
         case = next(
             (item for item in cases if item.research_id == request.research_id),
@@ -334,6 +338,16 @@ def create_app(
         )
         if case is None:
             raise HTTPException(status_code=404, detail="Research case does not exist")
+        workspace_id = app.state.project_workspace_resolver(request.research_id)
+        principal = require_authenticated_principal(http_request)
+        if workspace_id is None:
+            raise HTTPException(status_code=404, detail="Research project is not available.")
+        try:
+            require_workspace_permission(
+                principal, workspace_id, WorkspacePermission.CREATE_RESEARCH_RUN
+            )
+        except AuthorizationError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         if case.question != request.request.question:
             raise HTTPException(
                 status_code=409,
@@ -346,13 +360,20 @@ def create_app(
 
     @app.get("/api/v1/research/runs")
     def list_research_runs(
+        http_request: Request,
         research_id: UUID | None = None,
         limit: int = Query(default=100, ge=1, le=200),
     ):
-        return app.state.execution_store.list_runs(research_id=research_id, limit=limit)
+        workspace_id = require_active_workspace(http_request)
+        runs = app.state.execution_store.list_runs(research_id=research_id, limit=limit)
+        return [
+            run for run in runs
+            if app.state.project_workspace_resolver(run.research_id) == workspace_id
+        ]
 
     @app.get("/api/v1/research/runs/{run_id}")
-    def get_research_run(run_id: UUID):
+    def get_research_run(run_id: UUID, http_request: Request):
+        require_run_project_permission(http_request, run_id, WorkspacePermission.READ_PROJECT)
         try:
             return app.state.execution_store.get_run(run_id)
         except WorkflowNotFoundError as exc:
@@ -363,7 +384,9 @@ def create_app(
         run_id: UUID,
         step_id: UUID,
         request: ApprovalRequest,
+        http_request: Request,
     ):
+        require_run_project_permission(http_request, run_id, WorkspacePermission.DECIDE_APPROVAL)
         try:
             return app.state.execution_store.decide_approval(run_id, step_id, request)
         except WorkflowNotFoundError as exc:
@@ -372,14 +395,16 @@ def create_app(
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @app.get("/api/v1/research/runs/{run_id}/events")
-    def list_run_events(run_id: UUID):
+    def list_run_events(run_id: UUID, http_request: Request):
+        require_run_project_permission(http_request, run_id, WorkspacePermission.READ_PROJECT)
         try:
             return app.state.execution_store.list_events(run_id)
         except WorkflowNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     @app.get("/api/v1/research/runs/{run_id}/artifacts")
-    def list_run_artifacts(run_id: UUID):
+    def list_run_artifacts(run_id: UUID, http_request: Request):
+        require_run_project_permission(http_request, run_id, WorkspacePermission.READ_ARTIFACT)
         try:
             return app.state.execution_store.list_artifacts(run_id)
         except WorkflowNotFoundError as exc:
@@ -1076,8 +1101,9 @@ def create_app(
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.post("/api/v1/research/runs/{run_id}/report")
-    def generate_run_report(run_id: UUID):
+    def generate_run_report(run_id: UUID, http_request: Request):
         """Generate a traceable Markdown report from stored run, evidence, events, and artifacts."""
+        require_run_project_permission(http_request, run_id, WorkspacePermission.EDIT_PROJECT)
         try:
             run = app.state.execution_store.get_run(run_id)
         except WorkflowNotFoundError as exc:
@@ -1131,8 +1157,9 @@ def create_app(
         }
 
     @app.get("/api/v1/research/runs/{run_id}/artifacts/{artifact_id}/download")
-    def download_run_artifact(run_id: UUID, artifact_id: UUID):
+    def download_run_artifact(run_id: UUID, artifact_id: UUID, http_request: Request):
         """Download an artifact only after checking its run ownership and workspace path."""
+        require_run_project_permission(http_request, run_id, WorkspacePermission.READ_ARTIFACT)
         try:
             artifact = app.state.execution_store.get_artifact(run_id, artifact_id)
             path = app.state.artifact_workspace.resolve_artifact(artifact.relative_path)
