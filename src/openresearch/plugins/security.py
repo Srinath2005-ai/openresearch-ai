@@ -3,6 +3,7 @@
 Keycloak access tokens are verified by the core before a principal is provisioned.
 No request-supplied identity header or body field is accepted as authentication.
 """
+
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -75,9 +76,7 @@ def require_active_workspace(request: Request) -> UUID:
     raw_workspace_id = request.headers.get("x-workspace-id", "").strip()
     if not raw_workspace_id:
         active_ids = [
-            item.workspace_id
-            for item in principal.memberships
-            if item.status.value == "active"
+            item.workspace_id for item in principal.memberships if item.status.value == "active"
         ]
         if len(active_ids) != 1:
             raise HTTPException(
