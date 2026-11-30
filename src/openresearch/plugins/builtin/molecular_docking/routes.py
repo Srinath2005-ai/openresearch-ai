@@ -1,4 +1,5 @@
 """Approval-gated AutoDock Vina router; delegates execution to the existing executor."""
+
 from pathlib import Path
 from typing import Annotated
 from uuid import UUID
@@ -62,29 +63,49 @@ async def execute_vina_docking(
         ligand_bytes = await ligand_file.read(100 * 1024 * 1024 + 1)
         input_dir = workspace.step_inputs_directory(run_id, step_id)
         receptor_path, _, _ = workspace.save_upload(
-            run_id, receptor_file.filename or docking_request.receptor_filename,
-            receptor_bytes, max_bytes=100 * 1024 * 1024,
-            preferred_name=docking_request.receptor_filename, step_id=step_id,
+            run_id,
+            receptor_file.filename or docking_request.receptor_filename,
+            receptor_bytes,
+            max_bytes=100 * 1024 * 1024,
+            preferred_name=docking_request.receptor_filename,
+            step_id=step_id,
         )
         ligand_path, _, _ = workspace.save_upload(
-            run_id, ligand_file.filename or docking_request.ligand_filename,
-            ligand_bytes, max_bytes=100 * 1024 * 1024,
-            preferred_name=docking_request.ligand_filename, step_id=step_id,
+            run_id,
+            ligand_file.filename or docking_request.ligand_filename,
+            ligand_bytes,
+            max_bytes=100 * 1024 * 1024,
+            preferred_name=docking_request.ligand_filename,
+            step_id=step_id,
         )
         receptor_artifact = workspace.register_file(
-            store, run_id=run_id, step_id=step_id, kind="protein_structure",
-            path=receptor_path, provenance={"role": "receptor", "format": "PDBQT"},
+            store,
+            run_id=run_id,
+            step_id=step_id,
+            kind="protein_structure",
+            path=receptor_path,
+            provenance={"role": "receptor", "format": "PDBQT"},
         )
         ligand_artifact = workspace.register_file(
-            store, run_id=run_id, step_id=step_id, kind="other",
-            path=ligand_path, provenance={"role": "ligand", "format": "PDBQT"},
+            store,
+            run_id=run_id,
+            step_id=step_id,
+            kind="other",
+            path=ligand_path,
+            provenance={"role": "ligand", "format": "PDBQT"},
         )
         output_dir = workspace.step_outputs_directory(run_id, step_id)
         result = await run_in_threadpool(
-            executor.run, docking_request, input_dir=input_dir, output_dir=output_dir,
+            executor.run,
+            docking_request,
+            input_dir=input_dir,
+            output_dir=output_dir,
         )
         pose_artifact = workspace.register_file(
-            store, run_id=run_id, step_id=step_id, kind="docking_result",
+            store,
+            run_id=run_id,
+            step_id=step_id,
+            kind="docking_result",
             path=output_dir / result.output_filename,
             provenance={
                 "method": result.method,
@@ -99,11 +120,16 @@ async def execute_vina_docking(
         log_path = output_dir / result.log_filename
         if log_path.is_file():
             log_artifact = workspace.register_file(
-                store, run_id=run_id, step_id=step_id, kind="other", path=log_path,
+                store,
+                run_id=run_id,
+                step_id=step_id,
+                kind="other",
+                path=log_path,
                 provenance={"method": result.method, "log": True},
             )
         store.complete_step(
-            run_id, step_id,
+            run_id,
+            step_id,
             {
                 "best_vina_score_kcal_mol": result.best_affinity_kcal_mol,
                 "pose_artifact_id": str(pose_artifact.artifact_id),
