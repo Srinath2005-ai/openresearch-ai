@@ -36,6 +36,7 @@ from openresearch.contracts.execution import (
     ResearchRunRecord,
     SpeechRequest,
 )
+from openresearch.contracts.identity import WorkspacePermission
 from openresearch.contracts.literature import PubMedAbstract, PubMedSearchResponse
 from openresearch.contracts.model import ModelDataPolicy
 from openresearch.contracts.research import ResearchPlan, ResearchRequest
@@ -50,7 +51,6 @@ from openresearch.omics.pathways import (
     PathwayDependencyError,
     run_enrichr,
 )
-from openresearch.contracts.identity import WorkspacePermission
 from openresearch.plugins.bootstrap import install_builtin_plugins
 from openresearch.plugins.security import (
     require_active_workspace,
@@ -59,6 +59,7 @@ from openresearch.plugins.security import (
 )
 from openresearch.reports.generator import build_research_report
 from openresearch.security.authorization import AuthorizationError, require_workspace_permission
+from openresearch.security.keycloak import KeycloakConfigurationError, KeycloakOIDCVerifier
 from openresearch.storage.artifacts import ArtifactStorageError, ArtifactWorkspace
 from openresearch.storage.evidence import (
     DuplicateSourceError,
@@ -73,7 +74,6 @@ from openresearch.storage.execution import (
     WorkflowConflictError,
     WorkflowNotFoundError,
 )
-from openresearch.security.keycloak import KeycloakConfigurationError, KeycloakOIDCVerifier
 from openresearch.storage.identity import SQLiteIdentityStore
 from openresearch.structure.protein import ProteinStructureClient, ProteinStructureError
 from openresearch.voice.openai_compatible import (
