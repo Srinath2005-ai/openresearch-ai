@@ -70,14 +70,23 @@ def require_authenticated_principal(request: Request) -> AuthenticatedPrincipal:
 def require_active_workspace(request: Request) -> UUID:
     """Require an explicit workspace selection and active membership for plugin APIs."""
     principal = require_authenticated_principal(request)
-    raw_workspace_id = request.headers.get("x-workspace-id", "")
-    try:
-        workspace_id = UUID(raw_workspace_id)
-    except (TypeError, ValueError) as exc:
-        raise HTTPException(
-            status_code=400,
-            detail="A valid X-Workspace-ID header is required.",
-        ) from exc
+    raw_workspace_id = request.headers.get("x-workspace-id", "").strip()
+    if not raw_workspace_id:
+        active_ids = [item.workspace_id for item in principal.memberships if item.status.value == "active"]
+        if len(active_ids) != 1:
+            raise HTTPException(
+                status_code=400,
+                detail="Select a workspace with the X-Workspace-ID header.",
+            )
+        workspace_id = active_ids[0]
+    else:
+        try:
+            workspace_id = UUID(raw_workspace_id)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(
+                status_code=400,
+                detail="X-Workspace-ID must be a valid UUID.",
+            ) from exc
     try:
         require_workspace_permission(principal, workspace_id, WorkspacePermission.READ_PROJECT)
     except AuthorizationError as exc:
