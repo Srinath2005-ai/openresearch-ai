@@ -59,7 +59,10 @@ from openresearch.plugins.security import (
 )
 from openresearch.reports.generator import build_research_report
 from openresearch.security.authorization import AuthorizationError, require_workspace_permission
-from openresearch.security.keycloak import KeycloakConfigurationError, KeycloakOIDCVerifier
+from openresearch.security.keycloak import (
+    KeycloakConfigurationError,
+    KeycloakOIDCVerifier,
+)
 from openresearch.storage.artifacts import ArtifactStorageError, ArtifactWorkspace
 from openresearch.storage.evidence import (
     DuplicateSourceError,
@@ -736,7 +739,9 @@ def create_app(
         format: str = Query(default="cif", pattern="^(cif|pdb)$"),
     ):
         """Download an AlphaFold prediction and store checksum/provenance."""
-        require_run_project_permission(http_request, run_id, WorkspacePermission.EXECUTE_RESEARCH_RUN)
+        require_run_project_permission(
+            http_request, run_id, WorkspacePermission.EXECUTE_RESEARCH_RUN
+        )
         try:
             app.state.execution_store.start_step(
                 run_id,
@@ -808,7 +813,9 @@ def create_app(
         n_cpus: Annotated[int, Form()] = 2,
     ):
         """Run PyDESeq2 from user-supplied raw integer counts and sample metadata."""
-        require_run_project_permission(http_request, run_id, WorkspacePermission.EXECUTE_RESEARCH_RUN)
+        require_run_project_permission(
+            http_request, run_id, WorkspacePermission.EXECUTE_RESEARCH_RUN
+        )
         try:
             app.state.execution_store.start_step(
                 run_id,
@@ -945,7 +952,9 @@ def create_app(
         http_request: Request,
     ):
         """Run Enrichr only after explicit approval to transmit the gene list externally."""
-        require_run_project_permission(http_request, run_id, WorkspacePermission.EXECUTE_RESEARCH_RUN)
+        require_run_project_permission(
+            http_request, run_id, WorkspacePermission.EXECUTE_RESEARCH_RUN
+        )
         if not request.external_service_approved:
             raise HTTPException(
                 status_code=403,
