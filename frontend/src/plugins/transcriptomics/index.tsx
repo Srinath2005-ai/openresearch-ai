@@ -16,13 +16,17 @@ import "./styles.css";
 export interface TranscriptomicsPluginProps {
   researchId: string | null;
   runId?: string | null;
-  stepId?: string | null;
+  geoDownloadStepId?: string | null;
+  differentialExpressionStepId?: string | null;
+  pathwayEnrichmentStepId?: string | null;
 }
 
 export default function TranscriptomicsPlugin({
   researchId,
   runId = null,
-  stepId = null,
+  geoDownloadStepId = null,
+  differentialExpressionStepId = null,
+  pathwayEnrichmentStepId = null,
 }: TranscriptomicsPluginProps) {
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState<GeoSearchResponse | null>(null);
@@ -44,7 +48,7 @@ export default function TranscriptomicsPlugin({
   const [unavailable, setUnavailable] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const hasRunContext = Boolean(runId && stepId);
+  const hasRunContext = Boolean(runId && geoDownloadStepId);
 
   async function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -71,7 +75,7 @@ export default function TranscriptomicsPlugin({
   }
 
   async function handleDownload(dataset: GeoDataset) {
-    if (!runId || !stepId) {
+    if (!runId || !geoDownloadStepId) {
       setError("Choose an approved research run and GEO-download step in the host workspace first.");
       return;
     }
@@ -80,7 +84,7 @@ export default function TranscriptomicsPlugin({
     setUnavailable(false);
     setNotice(null);
     try {
-      const result = await downloadGeoSeriesMatrix(runId, stepId, dataset.accession);
+      const result = await downloadGeoSeriesMatrix(runId, geoDownloadStepId, dataset.accession);
       setDownloadArtifactId(result.artifact.artifact_id);
       setNotice(`Downloaded ${dataset.accession}; SHA-256 ${result.artifact.sha256}.`);
     } catch (reason) {
@@ -109,13 +113,13 @@ export default function TranscriptomicsPlugin({
 
   async function handleDifferentialExpression(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!runId || !stepId || !countsFile || !metadataFile) return;
+    if (!runId || !differentialExpressionStepId || !countsFile || !metadataFile) return;
     setBusy("differential-expression");
     setError(null);
     setNotice(null);
     setAnalysis(null);
     try {
-      const result = await runDifferentialExpression(runId, stepId, {
+      const result = await runDifferentialExpression(runId, differentialExpressionStepId, {
         countsFile,
         metadataFile,
         conditionColumn: conditionColumn.trim(),
@@ -136,7 +140,7 @@ export default function TranscriptomicsPlugin({
 
   async function handlePathways(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!runId || !stepId || !externalApproved) return;
+    if (!runId || !pathwayEnrichmentStepId || !externalApproved) return;
     const genes = genesText.split(/[\s,;]+/).map((value) => value.trim()).filter(Boolean);
     if (genes.length === 0) {
       setError("Provide at least one gene identifier.");
@@ -147,7 +151,7 @@ export default function TranscriptomicsPlugin({
     setNotice(null);
     setAnalysis(null);
     try {
-      const result = await runPathwayEnrichment(runId, stepId, {
+      const result = await runPathwayEnrichment(runId, pathwayEnrichmentStepId, {
         genes,
         gene_set_library: geneSetLibrary.trim(),
         external_service_approved: true,
