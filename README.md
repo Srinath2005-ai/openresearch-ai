@@ -65,7 +65,7 @@ The current chat agent does not autonomously call scientific tools. The research
 - Docking requires prepared PDBQT files and a pinned Docker image. It is optional and must be scientifically justified.
 - The conversational agent is grounded in persisted case state but does not itself launch operations from free-form chat.
 - Voice is provider-configured and turn-based. It is not real-time streaming voice.
-- Keycloak OIDC bearer authentication is integrated for plugin routes and the research run/artifact API surface on the integration branch. New research cases are bound to the authenticated user's active workspace. Legacy evidence/source and conversation APIs still require object-level authorization migration; do not treat the application as production multi-user ready.
+- Local development identity is enabled only by explicit server configuration and loopback-only API enforcement. Workspace/project/run authorization interfaces remain in place; some legacy evidence/source and conversation resources still require complete object-level authorization migration. Do not treat the application as production multi-user ready.
 - No OSMR benchmark conclusion has been established by the existence of these software workflows. Scientific validity still requires actual runs, reviewed inputs, and independent interpretation.
 
 ## Development setup
@@ -88,42 +88,23 @@ For a cloud provider, configure `OPENRESEARCH_CLOUD_LLM_BASE_URL`, `OPENRESEARCH
 The older `OPENRESEARCH_LLM_BASE_URL` and `OPENRESEARCH_LLM_MODEL` variables remain supported for compatibility; the explicit local/cloud variables are preferred.
 
 #
-## Keycloak authentication (integration branch)
+## Local development identity and API boundary
 
-The React application uses the Keycloak JavaScript adapter with Authorization Code Flow and PKCE S256. FastAPI validates signed RS256 access tokens against the realm JWKS and checks the exact issuer, API audience, expiry, issued-at time, subject, and (when configured) authorized-party claim. A validated Keycloak subject is provisioned into the local identity store and receives a personal workspace. The API never accepts a user ID or role from request JSON or arbitrary identity headers.
+The scientific-development branch uses one server-configured development identity. Enable it explicitly in the backend environment:
 
-### Keycloak client configuration
+    OPENRESEARCH_DEV_IDENTITY_ENABLED=true
+    OPENRESEARCH_DEV_IDENTITY_SUBJECT=local-development-user
+    OPENRESEARCH_DEV_IDENTITY_NAME=Local development
 
-1. Create or select a realm (for example, `openresearch`).
-2. Create a public client named `openresearch-web`.
-3. Enable Standard Flow; disable Direct Access Grants and implicit flow.
-4. Set PKCE to **S256**.
-5. Add the exact frontend redirect URI (development: `http://127.0.0.1:5173/*`) and Web Origin (`http://127.0.0.1:5173`).
-6. Configure an audience mapper on the frontend client's access-token scope so the access token contains `openresearch-api` in its `aud` claim. Do not rely on the default `account` audience.
-7. Ensure the realm issuer URL used by the API exactly matches the token's `iss` claim.
+In `frontend/.env.local`, set:
 
-Backend configuration (copy the values from your realm; do not commit credentials):
+    VITE_OPENRESEARCH_LOCAL_DEV_IDENTITY=true
 
-    OPENRESEARCH_OIDC_ISSUER=http://localhost:8080/realms/openresearch
-    OPENRESEARCH_OIDC_AUDIENCE=openresearch-api
-    OPENRESEARCH_OIDC_CLIENT_ID=openresearch-web
+The backend provisions this fixed identity and its personal workspace from server configuration. The browser does not submit a user ID, role, workspace membership, or project owner. The API rejects non-loopback clients while development identity mode is enabled; run FastAPI and Vite bound to `127.0.0.1`. Do not expose this mode through a tunnel, reverse proxy, LAN interface, or public deployment.
 
-Frontend configuration:
+New research cases are explicitly mapped to the configured identity's workspace. Existing cases without a workspace mapping remain inaccessible through workspace-scoped plugin/run routes until deliberately migrated. Select only test projects for scientific integration testing.
 
-    cd frontend
-    cp .env.example .env.local
-
-Set `VITE_KEYCLOAK_URL`, `VITE_KEYCLOAK_REALM`, and `VITE_KEYCLOAK_CLIENT_ID` in `frontend/.env.local`. These are public SPA settings, not secrets. Never add a client secret to the browser application.
-
-Restart both API and Vite after changing environment variables. The browser redirects to Keycloak before rendering the research UI. API clients refresh tokens and attach the bearer token automatically.
-
-### Current authorization boundary
-
-- Plugin routes require a valid Keycloak bearer token and an active workspace membership. If the user has exactly one active workspace, it is selected automatically; otherwise send `X-Workspace-ID`.
-- New research cases are assigned to the selected workspace. Existing cases without an explicit ownership mapping are not exposed through the workspace-filtered case list.
-- Run reads, approvals, execution, report generation and artifact access use run-to-project-to-workspace authorization.
-- Legacy source/evidence and conversation APIs have not all been migrated to object-level workspace authorization. This branch is therefore an integration step, not production multi-user readiness.
-- Configure Keycloak and verify cross-workspace denial before exposing the service beyond localhost.
+The identity, workspace, project-scope, authorization, and optional OIDC verifier interfaces remain in the backend. External identity-provider login, realm setup, browser OIDC flow, and production identity integration are deferred. The local development identity is a convenience for a single trusted developer, not authentication and not production multi-user security.
 
 ## Enable microphone input and spoken replies
 
@@ -168,7 +149,7 @@ The app reads exported environment variables; it does not automatically load a `
 ## Trust, privacy and safety
 
 - Keep the API bound to localhost. Do not expose the current prototype to the public internet.
-- The app has no production authentication or authorization. Persisted owner approvals are workflow-state controls, not user identity verification.
+- The local development identity is not production authentication. Persisted owner approvals are workflow-state controls, not user identity verification. Keep the API bound to localhost.
 - Models propose plans and answer questions; deterministic execution endpoints call only fixed, validated operations. No arbitrary model-generated shell commands are executed.
 - The GEO and UniProt/AlphaFold requests access external services. Enrichr transmits gene identifiers externally and requires explicit additional approval.
 - Chat prompts send conversation content and selected-case context to the configured chat model provider. Voice recordings/transcriptions are sent to the configured speech provider.
