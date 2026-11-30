@@ -4,9 +4,9 @@ Keycloak access tokens are verified by the core before a principal is provisione
 No request-supplied identity header or body field is accepted as authentication.
 """
 
-from dataclasses import dataclass
 import ipaddress
 import os
+from dataclasses import dataclass
 from uuid import UUID
 
 from fastapi import HTTPException, Request
