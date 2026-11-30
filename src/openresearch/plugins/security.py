@@ -182,19 +182,8 @@ def require_run_project_permission(
     except WorkflowNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Research run does not exist.") from exc
 
-    resolver = getattr(request.app.state, "project_workspace_resolver", None)
-    if not callable(resolver):
-        raise HTTPException(
-            status_code=503,
-            detail="Project-to-workspace authorization mapping is not configured.",
-        )
-    workspace_id = resolver(run.research_id)
-    if not isinstance(workspace_id, UUID):
-        raise HTTPException(status_code=404, detail="Research project is not available.")
-    try:
-        require_workspace_permission(principal, workspace_id, permission)
-    except AuthorizationError as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    project_scope = require_project_permission(request, run.research_id, permission)
+    workspace_id = project_scope.workspace_id
     return AuthorizedRunScope(
         run_id=run.run_id,
         research_id=run.research_id,
