@@ -58,7 +58,10 @@ def require_project_permission(
         raise HTTPException(status_code=404, detail="Research project is not available.")
     selected_workspace = request.headers.get("x-workspace-id", "").strip()
     if selected_workspace and selected_workspace != str(workspace_id):
-        raise HTTPException(status_code=403, detail="The project is outside the selected workspace.")
+        raise HTTPException(
+            status_code=403,
+            detail="The project is outside the selected workspace.",
+        )
     try:
         require_workspace_permission(principal, workspace_id, permission)
     except AuthorizationError as exc:
