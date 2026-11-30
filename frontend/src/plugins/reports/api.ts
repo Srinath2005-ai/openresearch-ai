@@ -51,8 +51,8 @@ async function requestJson<T>(path: string, fallbackPath?: string): Promise<T> {
 export function generateReport(runId: string): Promise<GeneratedReport> {
   const id = encodeURIComponent(runId);
   return requestJson(
-    `/api/v1/plugins/openresearch.report_generation/runs/${id}/generate`,
-    `/api/v1/research/runs/${id}/report`,
+    `/api/v1/plugins/openresearch.report-generation/runs/${id}/generate`,
+    undefined,
   );
 }
 

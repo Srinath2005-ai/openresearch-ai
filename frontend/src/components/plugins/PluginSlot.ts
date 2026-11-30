@@ -126,6 +126,7 @@ export function PluginContributionRenderer({
   }
 
   return createElement(entry.contribution.component, {
+    key: project?.project_id ?? "no-project",
     project,
     plugin: entry.plugin,
     runtime: entry.runtime,

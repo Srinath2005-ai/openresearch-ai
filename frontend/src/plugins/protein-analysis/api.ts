@@ -77,27 +77,27 @@ export function searchUniProt(geneSymbol: string, organismId = 9606, limit = 10)
     limit: String(limit),
   });
   return requestJson(
-    `/api/v1/plugins/openresearch.protein_analysis/uniprot/search?${params}`,
+    `/api/v1/plugins/openresearch.protein-analysis/uniprot/search?${params}`,
     {},
-    `/api/v1/proteins/uniprot/search?${params}`,
+    undefined,
   );
 }
 
 export function getUniProtRecord(accession: string): Promise<ProteinRecord> {
   const id = encodeURIComponent(accession);
   return requestJson(
-    `/api/v1/plugins/openresearch.protein_analysis/uniprot/${id}`,
+    `/api/v1/plugins/openresearch.protein-analysis/uniprot/${id}`,
     {},
-    `/api/v1/proteins/uniprot/${id}`,
+    undefined,
   );
 }
 
 export function getAlphaFoldPrediction(accession: string): Promise<StructurePrediction> {
   const id = encodeURIComponent(accession);
   return requestJson(
-    `/api/v1/plugins/openresearch.protein_analysis/uniprot/${id}/alphafold`,
+    `/api/v1/plugins/openresearch.protein-analysis/uniprot/${id}/alphafold`,
     {},
-    `/api/v1/proteins/uniprot/${id}/alphafold`,
+    undefined,
   );
 }
 

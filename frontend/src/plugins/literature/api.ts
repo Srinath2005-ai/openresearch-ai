@@ -56,15 +56,15 @@ async function requestJson<T>(path: string, fallbackPath?: string): Promise<T> {
 export function searchPubMed(query: string, limit = 20): Promise<PubMedSearchResponse> {
   const params = new URLSearchParams({ query, limit: String(limit) });
   return requestJson(
-    `/api/v1/plugins/openresearch.literature_search/search?${params}`,
-    `/api/v1/literature/pubmed/search?${params}`,
+    `/api/v1/plugins/openresearch.literature-search/search?${params}`,
+    undefined,
   );
 }
 
 export function fetchPubMedAbstract(pmid: string): Promise<PubMedAbstract> {
   const encoded = encodeURIComponent(pmid);
   return requestJson(
-    `/api/v1/plugins/openresearch.literature_search/${encoded}/abstract`,
-    `/api/v1/literature/pubmed/${encoded}/abstract`,
+    `/api/v1/plugins/openresearch.literature-search/${encoded}/abstract`,
+    undefined,
   );
 }
