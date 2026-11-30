@@ -28,7 +28,6 @@ def attach_test_identity(app) -> None:
         request.state.authenticated_principal = principal
         return await call_next(request)
 
-
     app.state._test_identity_middleware = True
 
 
