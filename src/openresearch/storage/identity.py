@@ -248,9 +248,7 @@ class SQLiteIdentityStore:
             if workspace_row is None:
                 workspace_id = uuid4()
                 workspace_name = (
-                    f"{display_name}'s workspace"
-                    if display_name
-                    else "Personal workspace"
+                    f"{display_name}'s workspace" if display_name else "Personal workspace"
                 )
                 connection.execute(
                     """
