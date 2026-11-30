@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "../../auth/keycloak";
 export interface ProteinRecord {
   accession: string;
   protein_name: string;
@@ -50,7 +51,7 @@ async function requestJson<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
-  let response = await fetch(path, { ...options, credentials: "same-origin" });
+  let response = await authenticatedFetch(path, { ...options, credentials: "same-origin" });
   if (!response.ok) {
     let message = `Request failed (${response.status})`;
     try {
