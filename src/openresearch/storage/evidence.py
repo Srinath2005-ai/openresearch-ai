@@ -313,9 +313,7 @@ class SQLiteEvidenceStore:
             ).fetchall()
         return [self._source_from_row(row) for row in rows]
 
-    def list_sources_for_research(
-        self, research_id: UUID, limit: int = 500
-    ) -> list[SourceRecord]:
+    def list_sources_for_research(self, research_id: UUID, limit: int = 500) -> list[SourceRecord]:
         """Return only sources cited by evidence attached to the requested research case."""
         with self._connect() as connection:
             rows = connection.execute(
