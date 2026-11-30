@@ -51,6 +51,9 @@ from openresearch.omics.pathways import (
     run_enrichr,
 )
 from openresearch.plugins.bootstrap import install_builtin_plugins
+from openresearch.plugins.security import require_active_workspace, require_authenticated_principal
+from openresearch.security.authorization import AuthorizationError, require_workspace_permission
+from openresearch.contracts.identity import WorkspacePermission
 from openresearch.reports.generator import build_research_report
 from openresearch.storage.artifacts import ArtifactStorageError, ArtifactWorkspace
 from openresearch.storage.evidence import (
@@ -267,11 +270,13 @@ def create_app(
     app.state.geo_client = configured_geo
     app.state.protein_client = configured_protein_client
     app.state.artifact_workspace = configured_workspace
-    app.state.identity_store = SQLiteIdentityStore(configured_path)
+    identity_store = SQLiteIdentityStore(configured_path)
+    app.state.identity_store = identity_store
+    app.state.project_workspace_resolver = identity_store.resolve_project_workspace
     try:
         app.state.keycloak_verifier = KeycloakOIDCVerifier.from_env() if load_from_environment else None
     except KeycloakConfigurationError as exc:
-        raise RuntimeError(f\"Invalid Keycloak configuration: {exc}\") from exc
+        raise RuntimeError(f"Invalid Keycloak configuration: {exc}") from exc
 
     install_builtin_plugins(app)
 
@@ -1146,9 +1151,23 @@ def create_app(
         response_model=ResearchCaseRecord,
         status_code=201,
     )
-    def create_research_case(request: ResearchCaseInput) -> ResearchCaseRecord:
-        """Persist a research case with a trusted server-configured model policy."""
-        case = app.state.evidence_store.create_case(request)
+    def create_research_case(
+        payload: ResearchCaseInput,
+        http_request: Request,
+    ) -> ResearchCaseRecord:
+        """Create a research case inside the caller's authenticated active workspace."""
+        principal = require_authenticated_principal(http_request)
+        workspace_id = require_active_workspace(http_request)
+        try:
+            require_workspace_permission(
+                principal, workspace_id, WorkspacePermission.CREATE_PROJECT
+            )
+        except AuthorizationError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        case = app.state.evidence_store.create_case(payload)
+        app.state.identity_store.assign_project_workspace(
+            case.research_id, workspace_id, principal.user_id
+        )
         gateway: HybridModelGateway | None = app.state.model_gateway
         if gateway is None:
             return case
@@ -1169,10 +1188,16 @@ def create_app(
         response_model=list[ResearchCaseRecord],
     )
     def list_research_cases(
+        http_request: Request,
         limit: int = Query(default=100, ge=1, le=200),
     ) -> list[ResearchCaseRecord]:
-        """List saved research cases."""
-        return app.state.evidence_store.list_cases(limit=limit)
+        """List only research cases mapped to the caller's active workspace."""
+        workspace_id = require_active_workspace(http_request)
+        return [
+            item
+            for item in app.state.evidence_store.list_cases(limit=limit)
+            if app.state.project_workspace_resolver(item.research_id) == workspace_id
+        ]
 
     @app.post(
         "/api/v1/research/sources",
