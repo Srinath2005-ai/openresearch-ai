@@ -4,7 +4,7 @@ from openresearch.plugins.api import PluginRegistrar
 
 from .routes import router
 
-PLUGIN_ID = "openresearch.literature_search"
+PLUGIN_ID = "openresearch.literature-search"
 
 def register(registrar: PluginRegistrar) -> None:
     if registrar.manifest.id != PLUGIN_ID:
@@ -18,7 +18,7 @@ from openresearch.plugins.api import PluginRegistrar
 
 from .routes import router
 
-PLUGIN_ID = "openresearch.literature_search"
+PLUGIN_ID = "openresearch.literature-search"
 
 def register(registrar: PluginRegistrar) -> None:
     if registrar.manifest.id != PLUGIN_ID:

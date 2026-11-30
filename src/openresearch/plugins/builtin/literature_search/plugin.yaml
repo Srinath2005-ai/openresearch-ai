@@ -1,5 +1,5 @@
 manifest_version: 1
-id: openresearch.literature_search
+id: openresearch.literature-search
 name: Literature Search
 version: 0.1.0
 api_version: 1
