@@ -61,6 +61,8 @@ from openresearch.storage.evidence import (
     SourceNotFoundError,
     SQLiteEvidenceStore,
 )
+from openresearch.security.keycloak import KeycloakConfigurationError, KeycloakOIDCVerifier
+from openresearch.storage.identity import SQLiteIdentityStore
 from openresearch.storage.execution import (
     SQLiteExecutionStore,
     WorkflowConflictError,
@@ -265,6 +267,11 @@ def create_app(
     app.state.geo_client = configured_geo
     app.state.protein_client = configured_protein_client
     app.state.artifact_workspace = configured_workspace
+    app.state.identity_store = SQLiteIdentityStore(configured_path)
+    try:
+        app.state.keycloak_verifier = KeycloakOIDCVerifier.from_env() if load_from_environment else None
+    except KeycloakConfigurationError as exc:
+        raise RuntimeError(f\"Invalid Keycloak configuration: {exc}\") from exc
 
     install_builtin_plugins(app)
 
