@@ -56,6 +56,7 @@ from openresearch.omics.pathways import (
     PathwayDependencyError,
     run_enrichr,
 )
+from openresearch.plugins.bootstrap import install_builtin_plugins
 from openresearch.reports.generator import build_research_report
 from openresearch.storage.artifacts import ArtifactStorageError, ArtifactWorkspace
 from openresearch.storage.evidence import (
@@ -270,6 +271,8 @@ def create_app(
     app.state.geo_client = configured_geo
     app.state.protein_client = configured_protein_client
     app.state.artifact_workspace = configured_workspace
+
+    install_builtin_plugins(app)
 
     @app.get("/health", response_model=HealthResponse)
     async def health() -> HealthResponse:
