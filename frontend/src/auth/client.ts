@@ -29,3 +29,29 @@ export async function authenticatedFetch(
 }
 
 globalThis.__openresearchAuthenticatedFetch = authenticatedFetch;
+
+/** Download a protected artifact through the same-origin development transport. */
+export async function downloadAuthenticatedFile(path: string, filename: string): Promise<void> {
+  const response = await authenticatedFetch(path);
+  if (!response.ok) {
+    let detail = `Artifact download failed (${response.status}).`;
+    try {
+      const payload: unknown = await response.json();
+      if (payload && typeof payload === "object" && "detail" in payload) {
+        detail = String(payload.detail);
+      }
+    } catch {
+      // Keep the status-based error.
+    }
+    throw new Error(detail);
+  }
+  const objectUrl = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = filename;
+  link.style.display = "none";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+}
