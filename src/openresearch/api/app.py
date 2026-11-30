@@ -50,15 +50,15 @@ from openresearch.omics.pathways import (
     PathwayDependencyError,
     run_enrichr,
 )
-from openresearch.plugins.bootstrap import install_builtin_plugins
 from openresearch.contracts.identity import WorkspacePermission
+from openresearch.plugins.bootstrap import install_builtin_plugins
 from openresearch.plugins.security import (
     require_active_workspace,
     require_authenticated_principal,
     require_run_project_permission,
 )
-from openresearch.security.authorization import AuthorizationError, require_workspace_permission
 from openresearch.reports.generator import build_research_report
+from openresearch.security.authorization import AuthorizationError, require_workspace_permission
 from openresearch.storage.artifacts import ArtifactStorageError, ArtifactWorkspace
 from openresearch.storage.evidence import (
     DuplicateSourceError,
@@ -68,13 +68,13 @@ from openresearch.storage.evidence import (
     SourceNotFoundError,
     SQLiteEvidenceStore,
 )
-from openresearch.security.keycloak import KeycloakConfigurationError, KeycloakOIDCVerifier
-from openresearch.storage.identity import SQLiteIdentityStore
 from openresearch.storage.execution import (
     SQLiteExecutionStore,
     WorkflowConflictError,
     WorkflowNotFoundError,
 )
+from openresearch.security.keycloak import KeycloakConfigurationError, KeycloakOIDCVerifier
+from openresearch.storage.identity import SQLiteIdentityStore
 from openresearch.structure.protein import ProteinStructureClient, ProteinStructureError
 from openresearch.voice.openai_compatible import (
     OpenAICompatibleVoice,
@@ -278,7 +278,9 @@ def create_app(
     app.state.identity_store = identity_store
     app.state.project_workspace_resolver = identity_store.resolve_project_workspace
     try:
-        app.state.keycloak_verifier = KeycloakOIDCVerifier.from_env() if load_from_environment else None
+        app.state.keycloak_verifier = (
+            KeycloakOIDCVerifier.from_env() if load_from_environment else None
+        )
     except KeycloakConfigurationError as exc:
         raise RuntimeError(f"Invalid Keycloak configuration: {exc}") from exc
 
@@ -668,7 +670,9 @@ def create_app(
         run_id: UUID, step_id: UUID, accession: str, http_request: Request
     ):
         """Download the compressed GEO Series Matrix into an authorized run workspace."""
-        require_run_project_permission(http_request, run_id, WorkspacePermission.EXECUTE_RESEARCH_RUN)
+        require_run_project_permission(
+            http_request, run_id, WorkspacePermission.EXECUTE_RESEARCH_RUN
+        )
         try:
             app.state.execution_store.start_step(
                 run_id,
