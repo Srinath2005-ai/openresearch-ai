@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install project and development dependencies
-        run: uv sync --extra dev
+        run: uv sync --extra dev --extra omics
       - name: Ruff lint
         run: uv run ruff check .
       - name: Ruff format check
