@@ -203,3 +203,16 @@ def test_unreviewed_evidence_classification_can_be_corrected_with_audit_history(
     assert len(history.json()) == 1
     assert history.json()[0]["previous_claim_type"] == "observation"
     assert history.json()[0]["new_claim_type"] == "association"
+
+
+def test_sensitive_api_routes_fail_closed_without_an_identity(tmp_path) -> None:
+    from fastapi.testclient import TestClient
+
+    app = create_app(
+        load_from_environment=False,
+        database_path=tmp_path / "unauthenticated-api.sqlite3",
+    )
+    response = TestClient(app).get("/api/v1/research/cases")
+
+    assert response.status_code == 503
+    assert "authentication is not configured" in response.json()["detail"].lower()
