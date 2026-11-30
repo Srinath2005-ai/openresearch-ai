@@ -54,13 +54,13 @@ def test_docking_plugin_requires_approval_and_registers_provenance(tmp_path, mon
         def run(self, request, *, input_dir, output_dir):
             output_dir.mkdir(parents=True, exist_ok=True)
             (output_dir / "docked_poses.pdbqt").write_text(
-                "MODEL 1\\n"
-                "ATOM      1  C   LIG A   1       1.000   2.000   3.000  1.00  0.00     0.000 C\\n"
-                "ENDMDL\\n",
+                "MODEL 1\n"
+                "ATOM      1  C   LIG A   1       1.000   2.000   3.000  1.00  0.00     0.000 C\n"
+                "ENDMDL\n",
                 encoding="utf-8",
             )
             (output_dir / "vina.log").write_text(
-                "  1       -7.5      0.0      0.0\\n", encoding="utf-8"
+                "  1       -7.5      0.0      0.0\n", encoding="utf-8"
             )
             return DockingResult(
                 receptor_filename=request.receptor_filename,
@@ -150,10 +150,10 @@ def test_docking_plugin_requires_approval_and_registers_provenance(tmp_path, mon
                 files={
                     "receptor_file": (
                         "receptor.pdbqt",
-                        b"ATOM receptor\\n",
+                        b"ATOM receptor\n",
                         "application/octet-stream",
                     ),
-                    "ligand_file": ("ligand.pdbqt", b"ATOM ligand\\n", "application/octet-stream"),
+                    "ligand_file": ("ligand.pdbqt", b"ATOM ligand\n", "application/octet-stream"),
                 },
             )
 
