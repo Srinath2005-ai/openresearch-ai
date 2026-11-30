@@ -5,6 +5,8 @@ No request-supplied identity header or body field is accepted as authentication.
 """
 
 from dataclasses import dataclass
+import ipaddress
+import os
 from uuid import UUID
 
 from fastapi import HTTPException, Request
@@ -32,13 +34,39 @@ class AuthorizedRunScope:
 
 
 def require_authenticated_principal(request: Request) -> AuthenticatedPrincipal:
-    """Verify a Keycloak bearer token and load its persisted workspace memberships."""
+    """Resolve a configured loopback-only dev identity or a verified OIDC principal."""
     cached = getattr(request.state, "authenticated_principal", None)
     if isinstance(cached, AuthenticatedPrincipal):
         return cached
 
     verifier = getattr(request.app.state, "keycloak_verifier", None)
     identity_store = getattr(request.app.state, "identity_store", None)
+    if getattr(request.app.state, "dev_identity_enabled", False):
+        client_host = request.client.host if request.client else ""
+        try:
+            is_loopback = ipaddress.ip_address(client_host).is_loopback
+        except ValueError:
+            is_loopback = False
+        if not is_loopback:
+            raise HTTPException(
+                status_code=403,
+                detail="The configured development identity is available only to loopback clients.",
+            )
+        if identity_store is None:
+            raise HTTPException(status_code=503, detail="Local identity storage is unavailable.")
+        try:
+            subject = os.getenv("OPENRESEARCH_DEV_IDENTITY_SUBJECT", "local-development-user")
+            user, _workspace = identity_store.provision_local_development_identity(
+                subject=subject,
+                display_name=getattr(request.app.state, "dev_identity_name", "Local development"),
+            )
+            principal = identity_store.load_principal(user.user_id)
+        except (IdentityConflictError, IdentityNotFoundError, ValueError) as exc:
+            raise HTTPException(
+                status_code=503, detail="Local development identity could not be provisioned."
+            ) from exc
+        request.state.authenticated_principal = principal
+        return principal
     if not isinstance(verifier, KeycloakOIDCVerifier) or identity_store is None:
         raise HTTPException(
             status_code=503,
