@@ -75,9 +75,7 @@ def test_docking_invocation_is_fixed_and_no_network(tmp_path, monkeypatch) -> No
             "ENDMDL\n"
         )
         (output_dir / "docked_poses.pdbqt").write_text(pose_text, encoding="utf-8")
-        (output_dir / "vina.log").write_text(
-            "  1       -7.6      0.0      0.0\n", encoding="utf-8"
-        )
+        (output_dir / "vina.log").write_text("  1       -7.6      0.0      0.0\n", encoding="utf-8")
         return SimpleNamespace(returncode=0, stderr="", stdout="")
 
     monkeypatch.setattr("openresearch.docking.vina.subprocess.run", fake_run)
@@ -101,9 +99,7 @@ def test_rejects_vina_output_without_atom_records(tmp_path, monkeypatch) -> None
 
     def fake_run(arguments, **kwargs):
         (output_dir / "docked_poses.pdbqt").write_text("MODEL 1\nENDMDL\n", encoding="utf-8")
-        (output_dir / "vina.log").write_text(
-            "  1       -7.6      0.0      0.0\n", encoding="utf-8"
-        )
+        (output_dir / "vina.log").write_text("  1       -7.6      0.0      0.0\n", encoding="utf-8")
         return SimpleNamespace(returncode=0, stderr="", stdout="")
 
     monkeypatch.setattr("openresearch.docking.vina.subprocess.run", fake_run)
