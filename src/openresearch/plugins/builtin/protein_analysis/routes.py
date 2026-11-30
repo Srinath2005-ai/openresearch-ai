@@ -14,8 +14,8 @@ router = APIRouter(tags=["plugin:protein-analysis"])
 @router.get("/uniprot/search", response_model=list[ProteinRecord])
 async def search_uniprot(
     gene_symbol: Annotated[str, Query(min_length=1, max_length=30)],
-    organism_id: Annotated[int, Query(gt=0)] = 9606,
     client: Annotated[ProteinStructureClient, Depends(get_protein_client)],
+    organism_id: Annotated[int, Query(gt=0)] = 9606,
     limit: Annotated[int, Query(ge=1, le=25)] = 10,
 ) -> list[ProteinRecord]:
     """Resolve a gene symbol to candidate protein records; user review is required."""
