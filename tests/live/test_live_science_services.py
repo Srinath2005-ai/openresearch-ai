@@ -75,6 +75,6 @@ def test_live_enrichr_executes_only_with_explicit_test_approval(tmp_path) -> Non
         cutoff=0.05,
     )
 
-    assert result["method"] == "gseapy.enrichr"
+    assert result["method"] == "GSEApy Enrichr over-representation analysis"
     assert result["input_gene_count"] == 7
     assert (tmp_path / "pathway_enrichment.csv").is_file()
