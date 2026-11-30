@@ -1,4 +1,5 @@
 """Core-owned bootstrap for trusted, statically allowlisted built-in plugins."""
+
 from pathlib import Path
 
 from fastapi import Depends, FastAPI

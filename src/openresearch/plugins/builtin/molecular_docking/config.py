@@ -1,4 +1,5 @@
 """Configuration schema for the existing AutoDock Vina runtime."""
+
 from pydantic import BaseModel, ConfigDict
 
 
