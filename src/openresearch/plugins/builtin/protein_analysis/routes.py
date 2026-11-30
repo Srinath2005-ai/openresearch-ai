@@ -2,7 +2,10 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from openresearch.plugins.builtin.dependencies import get_protein_client
+from openresearch.structure.protein import ProteinStructureClient
 
 from openresearch.contracts.structure import ProteinRecord, StructurePrediction
 from openresearch.structure.protein import ProteinStructureError
@@ -16,11 +19,9 @@ async def search_uniprot(
     gene_symbol: Annotated[str, Query(min_length=1, max_length=30)],
     organism_id: Annotated[int, Query(gt=0)] = 9606,
     limit: Annotated[int, Query(ge=1, le=25)] = 10,
+    client: ProteinStructureClient = Depends(get_protein_client),
 ) -> list[ProteinRecord]:
     """Resolve a gene symbol to candidate protein records; user review is required."""
-    client = getattr(request.app.state, "protein_client", None)
-    if client is None:
-        raise HTTPException(status_code=503, detail="UniProt service is unavailable")
     try:
         return await client.search_uniprot(gene_symbol, organism_id=organism_id, limit=limit)
     except ValueError as exc:
@@ -30,11 +31,10 @@ async def search_uniprot(
 
 
 @router.get("/uniprot/{accession}", response_model=ProteinRecord)
-async def get_uniprot_record(request: Request, accession: str) -> ProteinRecord:
+async def get_uniprot_record(
+    accession: str, client: ProteinStructureClient = Depends(get_protein_client)
+) -> ProteinRecord:
     """Retrieve a UniProt sequence record, not an experimental structure."""
-    client = getattr(request.app.state, "protein_client", None)
-    if client is None:
-        raise HTTPException(status_code=503, detail="UniProt service is unavailable")
     try:
         return await client.get_uniprot(accession)
     except ValueError as exc:
@@ -48,12 +48,10 @@ async def get_uniprot_record(request: Request, accession: str) -> ProteinRecord:
     response_model=StructurePrediction,
 )
 async def get_alphafold_prediction(
-    request: Request, accession: str
+    accession: str,
+    client: ProteinStructureClient = Depends(get_protein_client),
 ) -> StructurePrediction:
     """Retrieve predicted-model metadata; this is not experimental validation."""
-    client = getattr(request.app.state, "protein_client", None)
-    if client is None:
-        raise HTTPException(status_code=503, detail="AlphaFold service is unavailable")
     try:
         return await client.get_alphafold_prediction(accession)
     except ValueError as exc:
