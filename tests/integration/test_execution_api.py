@@ -519,6 +519,4 @@ def test_plugin_report_contains_only_sources_linked_to_its_project(tmp_path) -> 
     assert report.status_code == 200
     assert "Project A linked source" in report.json()["report"]
     assert "Project B private source" not in report.json()["report"]
-    assert report.json()["artifact"]["provenance"]["input_source_ids"] == [
-        source_a["source_id"]
-    ]
+    assert report.json()["artifact"]["provenance"]["input_source_ids"] == [source_a["source_id"]]
