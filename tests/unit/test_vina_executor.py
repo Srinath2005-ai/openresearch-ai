@@ -70,13 +70,13 @@ def test_docking_invocation_is_fixed_and_no_network(tmp_path, monkeypatch) -> No
         captured["arguments"] = arguments
         captured["kwargs"] = kwargs
         pose_text = (
-            "MODEL 1\\n"
-            "ATOM      1  C   LIG A   1       1.000   2.000   3.000  1.00  0.00     0.000 C\\n"
-            "ENDMDL\\n"
+            "MODEL 1\n"
+            "ATOM      1  C   LIG A   1       1.000   2.000   3.000  1.00  0.00     0.000 C\n"
+            "ENDMDL\n"
         )
         (output_dir / "docked_poses.pdbqt").write_text(pose_text, encoding="utf-8")
         (output_dir / "vina.log").write_text(
-            "  1       -7.6      0.0      0.0\\n", encoding="utf-8"
+            "  1       -7.6      0.0      0.0\n", encoding="utf-8"
         )
         return SimpleNamespace(returncode=0, stderr="", stdout="")
 
@@ -100,9 +100,9 @@ def test_rejects_vina_output_without_atom_records(tmp_path, monkeypatch) -> None
     executor, input_dir, output_dir = make_executor_and_dirs(tmp_path)
 
     def fake_run(arguments, **kwargs):
-        (output_dir / "docked_poses.pdbqt").write_text("MODEL 1\\nENDMDL\\n", encoding="utf-8")
+        (output_dir / "docked_poses.pdbqt").write_text("MODEL 1\nENDMDL\n", encoding="utf-8")
         (output_dir / "vina.log").write_text(
-            "  1       -7.6      0.0      0.0\\n", encoding="utf-8"
+            "  1       -7.6      0.0      0.0\n", encoding="utf-8"
         )
         return SimpleNamespace(returncode=0, stderr="", stdout="")
 
@@ -116,13 +116,13 @@ def test_rejects_vina_output_without_best_score(tmp_path, monkeypatch) -> None:
 
     def fake_run(arguments, **kwargs):
         pose_text = (
-            "MODEL 1\\n"
-            "ATOM      1  C   LIG A   1       1.000   2.000   3.000  1.00  0.00     0.000 C\\n"
-            "ENDMDL\\n"
+            "MODEL 1\n"
+            "ATOM      1  C   LIG A   1       1.000   2.000   3.000  1.00  0.00     0.000 C\n"
+            "ENDMDL\n"
         )
         (output_dir / "docked_poses.pdbqt").write_text(pose_text, encoding="utf-8")
         (output_dir / "vina.log").write_text(
-            "Vina completed without score output\\n", encoding="utf-8"
+            "Vina completed without score output\n", encoding="utf-8"
         )
         return SimpleNamespace(returncode=0, stderr="", stdout="")
 
