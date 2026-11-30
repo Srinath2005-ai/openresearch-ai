@@ -1,4 +1,4 @@
-import { authenticatedFetch } from "../../auth/keycloak";
+import { authenticatedFetch } from "../../auth/client";
 export interface ProteinRecord {
   accession: string;
   protein_name: string;
