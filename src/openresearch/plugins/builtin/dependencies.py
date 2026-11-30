@@ -1,4 +1,5 @@
-"""Typed service providers for built-in plugin routes. 
+"""Typed service providers for built-in plugin routes.
+
 Only this core-owned dependency module reads application service wiring. Route handlers
 receive narrow service objects through FastAPI dependency injection instead of
 reaching into arbitrary app.state attributes.
