@@ -2,8 +2,9 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 
+from openresearch.plugins.builtin.dependencies import ReportServices, get_report_services
 from openresearch.reports.generator import build_research_report
 from openresearch.storage.artifacts import ArtifactStorageError
 from openresearch.storage.execution import WorkflowNotFoundError
@@ -12,9 +13,11 @@ router = APIRouter(tags=["plugin:report-generation"])
 
 
 @router.post("/runs/{run_id}/generate")
-def generate_report(request: Request, run_id: UUID) -> dict:
+def generate_report(
+    run_id: UUID, services: ReportServices = Depends(get_report_services)
+) -> dict:
     """Generate a traceable Markdown report and register it in the existing run workspace."""
-    state = request.app.state
+    state = services
     required = ("execution_store", "evidence_store", "artifact_workspace")
     if any(getattr(state, name, None) is None for name in required):
         raise HTTPException(status_code=503, detail="Report workspace is unavailable")
