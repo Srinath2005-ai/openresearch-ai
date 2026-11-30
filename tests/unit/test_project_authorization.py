@@ -90,9 +90,7 @@ def test_project_permission_rejects_mismatched_explicit_workspace_header():
         research_id: UUID,
         request: Request,
     ) -> AuthorizedProjectScope:
-        return require_project_permission(
-            request, research_id, WorkspacePermission.READ_PROJECT
-        )
+        return require_project_permission(request, research_id, WorkspacePermission.READ_PROJECT)
 
     @app.get("/projects/{research_id}")
     def read_project(
