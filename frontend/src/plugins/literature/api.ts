@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "../../auth/keycloak";
 export interface PubMedArticle {
   pmid: string;
   title: string;
@@ -34,7 +35,7 @@ export class PluginApiError extends Error {
 }
 
 async function requestJson<T>(path: string): Promise<T> {
-  let response = await fetch(path, { credentials: "same-origin" });
+  let response = await authenticatedFetch(path, { credentials: "same-origin" });
   if (!response.ok) {
     let message = `Request failed (${response.status})`;
     try {
