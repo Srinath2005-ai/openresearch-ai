@@ -9,7 +9,6 @@ from typing import cast
 
 from fastapi import HTTPException, Request
 
-from openresearch.contracts.docking import DockingRequest
 from openresearch.datasets.geo import GeoClient
 from openresearch.literature.pubmed import PubMedClient
 from openresearch.storage.artifacts import ArtifactWorkspace
@@ -18,10 +17,11 @@ from openresearch.storage.execution import SQLiteExecutionStore
 from openresearch.structure.protein import ProteinStructureClient
 
 
-def _required(request: Request, name: str, expected_type: type):
+def _required(request: Request, name: str, expected_type: type) -> object:
     value = getattr(request.app.state, name, None)
     if not isinstance(value, expected_type):
-        raise HTTPException(status_code=503, detail=f"{name.replace('_', ' ').capitalize()} is unavailable")
+        label = name.replace("_", " ").capitalize()
+        raise HTTPException(status_code=503, detail=f"{label} is unavailable")
     return value
 
 
@@ -34,13 +34,10 @@ def get_geo_client(request: Request) -> GeoClient:
 
 
 def get_protein_client(request: Request) -> ProteinStructureClient:
-    return cast(ProteinStructureClient, _required(request, "protein_client", ProteinStructureClient))
-
-
-@dataclass(frozen=True, slots=True)
-class DockingServices:
-    execution_store: SQLiteExecutionStore
-    artifact_workspace: ArtifactWorkspace
+    return cast(
+        ProteinStructureClient,
+        _required(request, "protein_client", ProteinStructureClient),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,15 +47,37 @@ class ReportServices:
     artifact_workspace: ArtifactWorkspace
 
 
+@dataclass(frozen=True, slots=True)
+class DockingServices:
+    execution_store: SQLiteExecutionStore
+    artifact_workspace: ArtifactWorkspace
+
+
 def get_report_services(request: Request) -> ReportServices:
     return ReportServices(
-        execution_store=cast(SQLiteExecutionStore, _required(request, "execution_store", SQLiteExecutionStore)),
-        evidence_store=cast(SQLiteEvidenceStore, _required(request, "evidence_store", SQLiteEvidenceStore)),
-        artifact_workspace=cast(ArtifactWorkspace, _required(request, "artifact_workspace", ArtifactWorkspace)),
+        execution_store=cast(
+            SQLiteExecutionStore,
+            _required(request, "execution_store", SQLiteExecutionStore),
+        ),
+        evidence_store=cast(
+            SQLiteEvidenceStore,
+            _required(request, "evidence_store", SQLiteEvidenceStore),
+        ),
+        artifact_workspace=cast(
+            ArtifactWorkspace,
+            _required(request, "artifact_workspace", ArtifactWorkspace),
+        ),
     )
 
-def get_docking_services(request: Request):
+
+def get_docking_services(request: Request) -> DockingServices:
     return DockingServices(
-        execution_store=cast(SQLiteExecutionStore, _required(request, "execution_store", SQLiteExecutionStore)),
-        artifact_workspace=cast(ArtifactWorkspace, _required(request, "artifact_workspace", ArtifactWorkspace)),
+        execution_store=cast(
+            SQLiteExecutionStore,
+            _required(request, "execution_store", SQLiteExecutionStore),
+        ),
+        artifact_workspace=cast(
+            ArtifactWorkspace,
+            _required(request, "artifact_workspace", ArtifactWorkspace),
+        ),
     )
