@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "./auth/keycloak";
 import type {
   Conversation,
   ConversationMessage,
@@ -40,7 +41,7 @@ async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> 
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(apiUrl(path), {
+  const response = await authenticatedFetch(apiUrl(path), {
     ...init,
     headers,
     credentials: "same-origin",
@@ -112,7 +113,7 @@ export async function streamConversationMessage(
   onToken: (token: string) => void,
   signal: AbortSignal,
 ): Promise<void> {
-  const response = await fetch(
+  const response = await authenticatedFetch(
     apiUrl(`/api/v1/conversations/${conversationId}/messages/stream`),
     {
       method: "POST",
