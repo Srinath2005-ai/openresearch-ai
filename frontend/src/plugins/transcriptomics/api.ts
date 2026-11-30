@@ -105,8 +105,7 @@ export function searchGeo(query: string, limit = 20): Promise<GeoSearchResponse>
   const params = new URLSearchParams({ query, limit: String(limit) });
   return getJson(
     `/api/v1/plugins/openresearch.transcriptomics/geo/search?${params}`,
-    undefined,
-  );
+    );
 }
 
 export function downloadGeoSeriesMatrix(

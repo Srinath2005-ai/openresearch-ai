@@ -49,8 +49,7 @@ export function generateReport(runId: string): Promise<GeneratedReport> {
   const id = encodeURIComponent(runId);
   return requestJson(
     `/api/v1/plugins/openresearch.report-generation/runs/${id}/generate`,
-    undefined,
-  );
+    );
 }
 
 export function artifactDownloadUrl(runId: string, artifactId: string): string {

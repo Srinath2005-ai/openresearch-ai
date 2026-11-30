@@ -54,14 +54,12 @@ export function searchPubMed(query: string, limit = 20): Promise<PubMedSearchRes
   const params = new URLSearchParams({ query, limit: String(limit) });
   return requestJson(
     `/api/v1/plugins/openresearch.literature-search/search?${params}`,
-    undefined,
-  );
+    );
 }
 
 export function fetchPubMedAbstract(pmid: string): Promise<PubMedAbstract> {
   const encoded = encodeURIComponent(pmid);
   return requestJson(
     `/api/v1/plugins/openresearch.literature-search/${encoded}/abstract`,
-    undefined,
-  );
+    );
 }

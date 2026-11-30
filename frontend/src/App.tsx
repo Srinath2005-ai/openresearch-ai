@@ -171,7 +171,8 @@ function App() {
       return;
     }
 
-    window.localStorage.setItem("openresearch.activeCase", activeCaseId);
+    const researchId = activeCaseId;
+    window.localStorage.setItem("openresearch.activeCase", researchId);
     setConversationId(null);
     setMessages([]);
     setStreamError(null);
@@ -181,12 +182,12 @@ function App() {
       try {
         const existing = await getConversations();
         if (sequence !== requestSequence.current) return;
-        let conversation = existing.find((item) => item.research_id === activeCaseId);
+        let conversation = existing.find((item) => item.research_id === researchId);
 
         if (!conversation) {
           const currentCase = cases.find((item) => item.research_id === activeCaseId);
           conversation = await createConversation(
-            activeCaseId,
+            researchId,
             currentCase ? currentCase.question.slice(0, 90) : "Research conversation",
           );
         }
