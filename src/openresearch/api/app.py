@@ -1324,8 +1324,9 @@ def create_app(
         response_model=SourceRecord,
         status_code=201,
     )
-    def create_source(request: SourceInput) -> SourceRecord:
-        """Register bibliographic metadata; no external retrieval is performed."""
+    def create_source(request: SourceInput, http_request: Request) -> SourceRecord:
+        """Register bibliographic metadata for the authenticated local workspace."""
+        require_active_workspace(http_request)
         try:
             return app.state.evidence_store.add_source(request)
         except DuplicateSourceError as exc:
@@ -1336,18 +1337,46 @@ def create_app(
         response_model=list[SourceRecord],
     )
     def list_sources(
+        http_request: Request,
+        research_id: UUID | None = None,
         limit: int = Query(default=100, ge=1, le=200),
     ) -> list[SourceRecord]:
-        """List registered sources."""
-        return app.state.evidence_store.list_sources(limit=limit)
+        """List sources linked to projects visible in the active workspace."""
+        if research_id is not None:
+            require_project_permission(
+                http_request, research_id, WorkspacePermission.READ_PROJECT
+            )
+            return app.state.evidence_store.list_sources_for_research(
+                research_id, limit=limit
+            )
+        workspace_id = require_active_workspace(http_request)
+        cases = [
+            item
+            for item in app.state.evidence_store.list_cases(limit=200)
+            if app.state.project_workspace_resolver(item.research_id) == workspace_id
+        ]
+        by_id = {}
+        for case in cases:
+            for source in app.state.evidence_store.list_sources_for_research(
+                case.research_id, limit=limit
+            ):
+                by_id[source.source_id] = source
+        return sorted(
+            by_id.values(), key=lambda item: item.created_at, reverse=True
+        )[:limit]
 
     @app.post(
         "/api/v1/research/evidence",
         response_model=EvidenceRecord,
         status_code=201,
     )
-    def create_evidence(request: EvidenceInput) -> EvidenceRecord:
-        """Create a paraphrased evidence claim linked to one case and one source."""
+    def create_evidence(
+        request: EvidenceInput, http_request: Request
+    ) -> EvidenceRecord:
+        """Create a paraphrased evidence claim only inside an authorized project."""
+        require_project_permission(
+            http_request, request.research_id, WorkspacePermission.EDIT_PROJECT
+        )
         try:
             return app.state.evidence_store.add_evidence(request)
         except ResearchCaseNotFoundError as exc:
@@ -1360,18 +1389,40 @@ def create_app(
         response_model=list[EvidenceRecord],
     )
     def list_evidence(
+        http_request: Request,
         research_id: UUID | None = None,
         source_id: UUID | None = None,
         review_status: ReviewStatus | None = None,
         limit: int = Query(default=100, ge=1, le=200),
     ) -> list[EvidenceRecord]:
-        """List evidence records with optional research-case/source/status filters."""
-        return app.state.evidence_store.list_evidence(
-            research_id=research_id,
-            source_id=source_id,
-            review_status=review_status,
-            limit=limit,
-        )
+        """List evidence only from projects visible in the active workspace."""
+        if research_id is not None:
+            require_project_permission(
+                http_request, research_id, WorkspacePermission.READ_PROJECT
+            )
+            return app.state.evidence_store.list_evidence(
+                research_id=research_id,
+                source_id=source_id,
+                review_status=review_status,
+                limit=limit,
+            )
+        workspace_id = require_active_workspace(http_request)
+        visible_cases = [
+            item
+            for item in app.state.evidence_store.list_cases(limit=200)
+            if app.state.project_workspace_resolver(item.research_id) == workspace_id
+        ]
+        records = []
+        for case in visible_cases:
+            records.extend(
+                app.state.evidence_store.list_evidence(
+                    research_id=case.research_id,
+                    source_id=source_id,
+                    review_status=review_status,
+                    limit=limit,
+                )
+            )
+        return sorted(records, key=lambda item: item.created_at, reverse=True)[:limit]
 
     @app.patch(
         "/api/v1/research/evidence/{evidence_id}/classification",
