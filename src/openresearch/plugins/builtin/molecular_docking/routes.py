@@ -13,6 +13,7 @@ from openresearch.docking.vina import (
     DockingExecutionError,
 )
 from openresearch.plugins.builtin.dependencies import DockingServices, get_docking_services
+from openresearch.plugins.security import AuthorizedRunScope, require_run_execution_permission
 from openresearch.storage.artifacts import ArtifactStorageError
 
 from openresearch.storage.execution import WorkflowConflictError, WorkflowNotFoundError
@@ -28,8 +29,11 @@ async def execute_vina_docking(
     receptor_file: Annotated[UploadFile, File()],
     ligand_file: Annotated[UploadFile, File()],
     services: DockingServices = Depends(get_docking_services),
+    authorized_run: AuthorizedRunScope = Depends(require_run_execution_permission),
 ):
     """Execute Vina in the existing pinned, isolated Docker runtime after step approval."""
+    if authorized_run.run_id != run_id:
+        raise HTTPException(status_code=403, detail="Run scope does not match the requested run.")
     try:
         docking_request = DockingRequest.model_validate_json(request_json)
     except ValueError as exc:

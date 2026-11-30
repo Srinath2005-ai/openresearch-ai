@@ -5,6 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 
 from openresearch.plugins.builtin.dependencies import ReportServices, get_report_services
+from openresearch.plugins.security import AuthorizedRunScope, require_run_read_permission
 from openresearch.reports.generator import build_research_report
 from openresearch.storage.artifacts import ArtifactStorageError
 from openresearch.storage.execution import WorkflowNotFoundError
@@ -14,9 +15,13 @@ router = APIRouter(tags=["plugin:report-generation"])
 
 @router.post("/runs/{run_id}/generate")
 def generate_report(
-    run_id: UUID, services: ReportServices = Depends(get_report_services)
+    run_id: UUID,
+    services: ReportServices = Depends(get_report_services),
+    authorized_run: AuthorizedRunScope = Depends(require_run_read_permission),
 ) -> dict:
     """Generate a traceable Markdown report and register it in the existing run workspace."""
+    if authorized_run.run_id != run_id:
+        raise HTTPException(status_code=403, detail="Run scope does not match the requested run.")
     state = services
     required = ("execution_store", "evidence_store", "artifact_workspace")
     if any(getattr(state, name, None) is None for name in required):

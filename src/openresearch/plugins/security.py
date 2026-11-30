@@ -4,7 +4,6 @@ A trusted OIDC/session adapter must set request.state.authenticated_principal af
 validating the external identity. Research-case to workspace resolution must be
 provided by the core data layer. Missing either integration fails closed.
 """
-from collections.abc import Callable
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -68,3 +67,17 @@ def require_run_project_permission(
         workspace_id=workspace_id,
         principal=principal,
     )
+
+
+def require_run_execution_permission(
+    request: Request, run_id: UUID
+) -> AuthorizedRunScope:
+    """Authorize execution against the workspace that owns this exact run."""
+    return require_run_project_permission(
+        request, run_id, WorkspacePermission.EXECUTE_RESEARCH_RUN
+    )
+
+
+def require_run_read_permission(request: Request, run_id: UUID) -> AuthorizedRunScope:
+    """Authorize read access against the workspace that owns this exact run."""
+    return require_run_project_permission(request, run_id, WorkspacePermission.READ_PROJECT)
